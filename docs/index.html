@@ -167,6 +167,22 @@ footer{margin-top:56px;border-top:1px solid var(--line);padding-top:18px;color:v
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.4;cursor:default;transform:none}
+.btn.solve{grid-column:1/-1;background:var(--green);border-color:var(--green);color:#fff}
+.solve-panel{background:var(--surface);border:2px solid var(--green);border-radius:14px;padding:14px;margin-top:12px;text-align:left}
+.solve-panel h2{font-size:1.08rem;margin:0 0 4px}
+.solve-note{margin:0 0 10px;color:var(--muted);font-size:.88rem;line-height:1.5}
+.solve-status{margin:0 0 10px;font-weight:700;min-height:2.8em}
+.solve-status b{color:var(--accent)}
+.solve-tokens{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 12px}
+.solve-tokens span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;font-size:.84rem;border:2px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:8px;padding:3px 7px}
+.solve-tokens span.done{opacity:.42;text-decoration:line-through}
+.solve-tokens span.current{background:var(--accent);border-color:var(--accent);color:#fff;opacity:1;text-decoration:none}
+.solve-controls{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:8px}
+.solve-controls button{font:inherit;font-weight:900;font-size:.92rem;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 6px;cursor:pointer;min-height:48px}
+.solve-controls button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.solve-controls button:active{transform:scale(.97)}
+.solve-controls button:disabled{opacity:.38;cursor:default;transform:none}
+@media(max-width:420px){.solve-controls{grid-template-columns:1fr 1fr}}
 .hint{text-align:center;color:var(--muted);font-size:.9rem;margin:14px 6px 0;line-height:1.55}
 /* setting / tutorial */
 .setting-bar{position:sticky;top:0;z-index:30;background:color-mix(in srgb, var(--bg) 94%, transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -243,10 +259,24 @@ section{scroll-margin-top:136px}
     <button type="button" class="btn primary" id="btnScramble">Acak</button>
     <button type="button" class="btn" id="btnReset">Reset</button>
     <button type="button" class="btn" id="btnUndo" disabled>Batal</button>
+    <button type="button" class="btn solve" id="btnSolve" disabled>Selesaikan step by step</button>
+  </div>
+
+  <div class="solve-panel" id="solvePanel" hidden>
+    <h2>Menyelesaikan step by step</h2>
+    <p class="solve-note">Peragaan ini mengikuti <strong>urutan balik acakan dan gerakanmu sendiri</strong> sampai kubus kembali solved — bukan solver optimal dan bukan metode tutorial. Cocok untuk melihat jalan pulangnya satu gerakan demi satu.</p>
+    <p class="solve-status" id="solveStatus" aria-live="polite"></p>
+    <div class="solve-tokens" id="solveTokens" aria-label="Urutan gerakan penyelesaian"></div>
+    <div class="solve-controls">
+      <button type="button" class="primary" id="btnSolvePlay">▶ Putar</button>
+      <button type="button" id="btnSolvePrev">◀ Mundur</button>
+      <button type="button" id="btnSolveNext">Maju ▶</button>
+      <button type="button" id="btnSolveClose">Tutup</button>
+    </div>
   </div>
 
   <p class="hint" id="gameHint">Geser <strong>stiker</strong> untuk memutar sisi · geser <strong>latar</strong> di sekeliling kubus untuk memutar pandangan.<br>
-  Tutorial cara menyelesaikan ada di <strong>Setting</strong>. Keyboard: tombol U D R L F B, Shift untuk aksen.</p>
+  Setelah diacak, tombol <strong>Selesaikan step by step</strong> memperagakan penyelesaiannya satu gerakan demi satu. Tutorial cara menyelesaikan ada di <strong>Setting</strong>. Keyboard: tombol U D R L F B, Shift untuk aksen.</p>
 </main>
 </div>
 
@@ -660,6 +690,13 @@ var timeEl=document.getElementById('statTime');
 var statusEl=document.getElementById('gameStatus');
 var winEl=document.getElementById('winBanner');
 var undoBtn=document.getElementById('btnUndo');
+var solveBtn=document.getElementById('btnSolve');
+var solvePanel=document.getElementById('solvePanel');
+var solveStatusEl=document.getElementById('solveStatus');
+var solveTokensEl=document.getElementById('solveTokens');
+var solvePlayBtn=document.getElementById('btnSolvePlay');
+var solvePrevBtn=document.getElementById('btnSolvePrev');
+var solveNextBtn=document.getElementById('btnSolveNext');
 var FACE_COLORS=[
   {d:[0,1,0],c:'#f8fafc'},   /* atas putih */
   {d:[0,-1,0],c:'#facc15'},  /* bawah kuning */
@@ -672,7 +709,7 @@ var AXIS_IDX={x:0,y:1,z:2};
 var G={
   n:3,cubies:[],yaw:-0.62,pitch:0.55,
   anim:null,queue:[],busy:false,gen:0,scrambling:false,
-  moves:0,undoStack:[],scrambled:false,solved:false,
+  moves:0,undoStack:[],history:[],scrambled:false,solved:false,solving:false,solveSteps:[],solveIdx:0,solvePlaying:false,solveGen:0,solveTimerWasRunning:false,
   timerRunning:false,timerStart:0,elapsed:0,speed:1,
   cssSize:320,hitPolys:[]
 };
@@ -815,16 +852,17 @@ function fmtTime(ms){
 function updateStats(){
   movesEl.textContent=G.moves;
   timeEl.textContent=fmtTime(G.elapsed+(G.timerRunning?Date.now()-G.timerStart:0));
-  undoBtn.disabled=G.undoStack.length===0||G.scrambling;
+  undoBtn.disabled=G.undoStack.length===0||G.scrambling||G.solving;
+  solveBtn.disabled=!G.scrambled||G.scrambling||G.solving||G.busy||G.history.length===0||G.solved;
 }
 setInterval(function(){if(G.timerRunning)updateStats();},200);
 function setStatus(t){statusEl.textContent=t;}
 function startTimer(){
   if(!G.scrambled||G.timerRunning)return;
-  G.timerRunning=true;G.timerStart=Date.now()-G.elapsed;
+  G.timerRunning=true;G.timerStart=Date.now();
 }
 function stopTimer(){
-  if(G.timerRunning){G.elapsed=Date.now()-G.timerStart;G.timerRunning=false;}
+  if(G.timerRunning){G.elapsed+=Date.now()-G.timerStart;G.timerRunning=false;}
 }
 function afterPlayerMove(){
   updateStats();
@@ -875,16 +913,19 @@ function playerMove(axis,layer,angle,fromDeg,isUndo){
   enqueue({axis:axis,layer:layer,angle:angle,from:fromDeg||0,
     dur:Math.max(70,170/G.speed),
     onDone:function(){
-      if(isUndo){G.moves=Math.max(0,G.moves-1);}
-      else{G.moves++;G.undoStack.push({axis:axis,layer:layer,angle:angle});}
+      if(isUndo){G.moves=Math.max(0,G.moves-1);G.history.pop();}
+      else{G.moves++;G.undoStack.push({axis:axis,layer:layer,angle:angle});
+        G.history.push({axis:axis,layer:layer,angle:angle,source:'player'});}
       afterPlayerMove();
     }});
   updateStats();
 }
 function resetGame(status){
   G.gen++;G.queue=[];G.busy=false;G.anim=null;G.scrambling=false;
+  G.solving=false;G.solvePlaying=false;G.solveGen++;G.solveSteps=[];G.solveIdx=0;
+  if(solvePanel)solvePanel.hidden=true;
   buildCube(G.n);
-  G.moves=0;G.undoStack=[];G.scrambled=false;G.solved=false;
+  G.moves=0;G.undoStack=[];G.history=[];G.scrambled=false;G.solved=false;
   G.timerRunning=false;G.elapsed=0;
   winEl.hidden=true;
   setStatus(status||'Siap — ketuk Acak untuk mulai.');
@@ -908,16 +949,18 @@ function scramble(){
       }while(prev&&prev.axis===axis&&prev.layer===layer&&tries<10);
       var angle=Math.random()<0.5?90:-90;
       prev={axis:axis,layer:layer};
-      (function(isLast){
-        enqueue({axis:axis,layer:layer,angle:angle,
+      (function(isLast,mv){
+        enqueue({axis:mv.axis,layer:mv.layer,angle:mv.angle,
           dur:Math.max(24,650/count/G.speed),
-          onDone:isLast?function(){
+          onDone:function(){
+            G.history.push({axis:mv.axis,layer:mv.layer,angle:mv.angle,source:'scramble'});
+            if(!isLast)return;
             if(isSolved()){addMoves(6,true);return;}
             G.scrambling=false;
-            setStatus('Sudah diacak — selamat bermain!');
+            setStatus('Sudah diacak — selamat bermain, atau ketuk Selesaikan step by step.');
             updateStats();
-          }:null});
-      })(last&&i===k-1);
+          }});
+      })(last&&i===k-1,{axis:axis,layer:layer,angle:angle});
       made++;
     }
   }
@@ -947,7 +990,7 @@ function canvasPos(e){
 canvas.addEventListener('pointerdown',function(e){
   if(drag)return;
   var p=canvasPos(e);
-  var hit=(G.busy||G.scrambling)?null:hitTest(p[0],p[1]);
+  var hit=(G.busy||G.scrambling||G.solving)?null:hitTest(p[0],p[1]);
   drag={id:e.pointerId,x0:p[0],y0:p[1],lx:p[0],ly:p[1],
         mode:hit?'pending':'orbit',hit:hit,axis:null,layer:0,vel:null,angle:0};
   try{canvas.setPointerCapture(e.pointerId);}catch(_){}
@@ -1019,10 +1062,143 @@ document.querySelectorAll('.size-seg button').forEach(function(btn){
 document.getElementById('btnScramble').addEventListener('click',scramble);
 document.getElementById('btnReset').addEventListener('click',function(){resetGame();});
 undoBtn.addEventListener('click',function(){
-  if(G.scrambling||G.undoStack.length===0)return;
+  if(G.scrambling||G.solving||G.undoStack.length===0)return;
   var m=G.undoStack.pop();
   playerMove(m.axis,m.layer,-m.angle,0,true);
 });
+/* ---- selesaikan step by step: urutan balik acakan + gerakan pemain ---- */
+function moveInfo(m){
+  var half=(G.n-1)/2;
+  var faces={x:['R','L','kanan','kiri','M'],y:['U','D','atas','bawah','E'],z:['F','B','depan','belakang','S']}[m.axis];
+  var code,desc,clockwise;
+  if(Math.abs(m.layer)<0.01){
+    code=faces[4];
+    var baseAngle=(m.axis==='z')?-90:90;
+    clockwise=(m.angle===baseAngle);
+    var follow=(m.axis==='x'?'kiri':(m.axis==='y'?'bawah':'depan'));
+    desc='Putar lapisan tengah ('+code+') '+(clockwise?'mengikuti arah sisi '+follow:'berlawanan arah sisi '+follow);
+  }else{
+    var positive=m.layer>0;
+    var dist=Math.round(half-Math.abs(m.layer))+1;
+    code=(dist>1?dist:'')+(positive?faces[0]:faces[1]);
+    clockwise=positive?(m.angle<0):(m.angle>0);
+    var sideName=positive?faces[2]:faces[3];
+    desc=(dist===1?'Putar sisi '+sideName+' ('+code+')'
+      :'Putar lapisan dalam ke-'+dist+' dari sisi '+sideName+' ('+code+')')
+      +' '+(clockwise?'searah jarum jam':'berlawanan arah jarum jam');
+  }
+  if(!clockwise)code+="'";
+  return {code:code,desc:desc};
+}
+function updateSolveUI(){
+  if(!solvePanel)return;
+  solvePanel.hidden=!G.solving;
+  var total=G.solveSteps.length,idx=G.solveIdx;
+  var html='';
+  G.solveSteps.forEach(function(st,i){
+    var cls=i<idx?'done':(i===idx?'current':'');
+    html+='<span class="'+cls+'">'+moveInfo(st).code+'</span>';
+  });
+  solveTokensEl.innerHTML=html;
+  if(total===0){solveStatusEl.textContent='';}
+  else if(idx>=total){
+    var last=moveInfo(G.solveSteps[total-1]);
+    solveStatusEl.innerHTML='Selesai — kubus sudah solved. Langkah terakhir <b>'+last.code+'</b>: '+last.desc+'.';
+  }else if(idx===0){
+    var first=moveInfo(G.solveSteps[0]);
+    solveStatusEl.innerHTML='Siap. Langkah 1 dari '+total+': <b>'+first.code+'</b> — '+first.desc+'.';
+  }else{
+    var doneInfo=moveInfo(G.solveSteps[idx-1]);
+    var nextInfo=moveInfo(G.solveSteps[idx]);
+    solveStatusEl.innerHTML='Langkah '+idx+' dari '+total+' selesai: <b>'+doneInfo.code+'</b> — '+doneInfo.desc+'. Berikutnya <b>'+nextInfo.code+'</b>: '+nextInfo.desc+'.';
+  }
+  solvePlayBtn.textContent=G.solvePlaying?'⏸ Jeda':'▶ Putar';
+  solvePlayBtn.disabled=idx>=total;
+  solvePrevBtn.disabled=G.busy||G.solvePlaying||idx<=0;
+  solveNextBtn.disabled=G.busy||G.solvePlaying||idx>=total;
+  updateStats();
+}
+function startSolve(){
+  if(G.scrambling||G.solving||G.busy||G.history.length===0)return;
+  if(isSolved()){setStatus('Kubus sudah solved — ketuk Acak untuk main lagi.');return;}
+  G.solveSteps=G.history.slice().reverse().map(function(m){
+    return {axis:m.axis,layer:m.layer,angle:-m.angle,source:m.source};
+  });
+  G.solveIdx=0;G.solving=true;G.solvePlaying=false;G.solveGen++;
+  G.solveTimerWasRunning=G.timerRunning;
+  stopTimer();
+  winEl.hidden=true;
+  setStatus('Mode Selesaikan — ikuti langkahnya satu per satu.');
+  updateSolveUI();
+  if(solvePanel.scrollIntoView)solvePanel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function solveStepForward(){
+  if(!G.solving||G.busy||G.solveIdx>=G.solveSteps.length)return;
+  var gen=G.solveGen;
+  var st=G.solveSteps[G.solveIdx];
+  enqueue({axis:st.axis,layer:st.layer,angle:st.angle,
+    dur:Math.max(140,430/G.speed),
+    onDone:function(){
+      if(gen!==G.solveGen)return;
+      G.solveIdx++;
+      G.history.pop();
+      if(st.source==='player'){G.moves=Math.max(0,G.moves-1);G.undoStack.pop();}
+      if(G.solveIdx>=G.solveSteps.length){
+        G.solvePlaying=false;
+        if(isSolved()){
+          G.solved=true;
+          winEl.textContent='Selesai dengan bantuan langkah ✓';
+          winEl.hidden=false;
+          setStatus('Kubus '+G.n+'×'+G.n+' solved. Ketuk Acak untuk main lagi.');
+        }
+      }
+      updateSolveUI();
+      if(G.solvePlaying&&G.solveIdx<G.solveSteps.length){
+        setTimeout(function(){
+          if(gen===G.solveGen&&G.solving&&G.solvePlaying)solveStepForward();
+        },Math.max(60,170/G.speed));
+      }
+    }});
+  updateSolveUI();
+}
+function solveStepBackward(){
+  if(!G.solving||G.busy||G.solvePlaying||G.solveIdx<=0)return;
+  var gen=G.solveGen;
+  var st=G.solveSteps[G.solveIdx-1];
+  var back={axis:st.axis,layer:st.layer,angle:-st.angle};
+  enqueue({axis:back.axis,layer:back.layer,angle:back.angle,
+    dur:Math.max(140,430/G.speed),
+    onDone:function(){
+      if(gen!==G.solveGen)return;
+      G.solveIdx--;
+      G.history.push({axis:back.axis,layer:back.layer,angle:back.angle,source:st.source});
+      if(st.source==='player'){G.moves++;G.undoStack.push({axis:back.axis,layer:back.layer,angle:back.angle});}
+      G.solved=false;winEl.hidden=true;
+      setStatus('Mode Selesaikan — ikuti langkahnya satu per satu.');
+      updateSolveUI();
+    }});
+  updateSolveUI();
+}
+function closeSolve(){
+  if(!G.solving)return;
+  G.solving=false;G.solvePlaying=false;G.solveGen++;
+  solvePanel.hidden=true;
+  if(!G.solved&&G.scrambled){
+    setStatus('Bermain… selesaikan kubusnya!');
+    if(G.solveTimerWasRunning)startTimer();
+  }
+  updateStats();
+}
+solveBtn.addEventListener('click',startSolve);
+solvePlayBtn.addEventListener('click',function(){
+  if(!G.solving||G.solveIdx>=G.solveSteps.length)return;
+  G.solvePlaying=!G.solvePlaying;
+  updateSolveUI();
+  if(G.solvePlaying)solveStepForward();
+});
+solveNextBtn.addEventListener('click',function(){G.solvePlaying=false;solveStepForward();});
+solvePrevBtn.addEventListener('click',solveStepBackward);
+document.getElementById('btnSolveClose').addEventListener('click',closeSolve);
 /* keyboard: U D R L F B, Shift = aksen */
 var KEY_MOVES={
   u:{axis:'y',side:1,angle:-90},d:{axis:'y',side:-1,angle:90},
@@ -1033,7 +1209,7 @@ document.addEventListener('keydown',function(e){
   if(document.getElementById('view-game').hidden)return;
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   var m=KEY_MOVES[(e.key||'').toLowerCase()];
-  if(!m||G.scrambling)return;
+  if(!m||G.scrambling||G.solving)return;
   e.preventDefault();
   var half=(G.n-1)/2;
   playerMove(m.axis,m.side*half,e.shiftKey?-m.angle:m.angle,0,false);
