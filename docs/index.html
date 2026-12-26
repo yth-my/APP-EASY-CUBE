@@ -168,6 +168,7 @@ footer{margin-top:56px;border-top:1px solid var(--line);padding-top:18px;color:v
 .btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.4;cursor:default;transform:none}
 .btn.solve{grid-column:1/-1;background:var(--green);border-color:var(--green);color:#fff}
+.btn.solve-fast{grid-column:1/-1;background:var(--accent);border-color:var(--accent);color:#fff}
 .solve-panel{background:var(--surface);border:2px solid var(--green);border-radius:14px;padding:10px;margin-top:10px;text-align:left}
 .solve-panel h2{font-size:1.02rem;margin:8px 0 4px}
 .solve-note{margin:0 0 8px;color:var(--muted);font-size:.86rem;line-height:1.45}
@@ -265,6 +266,7 @@ section{scroll-margin-top:136px}
     <button type="button" class="btn" id="btnReset">Reset</button>
     <button type="button" class="btn" id="btnUndo" disabled>Batal</button>
     <button type="button" class="btn solve" id="btnSolve" disabled>Selesaikan step by step</button>
+    <button type="button" class="btn solve-fast" id="btnSolveFast" disabled>Selesaikan cepat ⚡</button>
   </div>
 
   <div class="solve-panel" id="solvePanel" hidden>
@@ -275,13 +277,13 @@ section{scroll-margin-top:136px}
       <button type="button" id="btnSolveClose">Tutup</button>
     </div>
     <p class="solve-status" id="solveStatus" aria-live="polite"></p>
-    <h2>Menyelesaikan step by step</h2>
+    <h2 id="solveTitle">Menyelesaikan step by step</h2>
     <p class="solve-note" id="solveNote"></p>
     <div class="solve-tokens" id="solveTokens" aria-label="Code urutan gerakan penyelesaian"></div>
   </div>
 
   <p class="hint" id="gameHint">Geser <strong>stiker</strong> untuk memutar sisi · geser <strong>latar</strong> di sekeliling kubus untuk memutar pandangan.<br>
-  Setelah diacak, tombol <strong>Selesaikan step by step</strong> memperagakan penyelesaiannya satu gerakan demi satu: 2×2, 4×4, dan 5×5 mengikuti metode tutorial, khusus 3×3 mencari gerakan tercepat. Tutorialnya ada di <strong>Setting</strong>. Keyboard: tombol U D R L F B, Shift untuk aksen.</p>
+  Setelah diacak ada dua tombol: <strong>Selesaikan step by step</strong> mengikuti metode tutorial (khusus 3×3 gerakan tercepat), dan <strong>Selesaikan cepat ⚡</strong> mencari solusi pendek dari posisi saat ini untuk semua ukuran. Tutorialnya ada di <strong>Setting</strong>. Keyboard: tombol U D R L F B, Shift untuk aksen.</p>
 </main>
 </div>
 
@@ -1212,10 +1214,17 @@ EdgeSys.prototype.score=function(enc){
   });
   return [paired,good];
 };
-function solveEdges(n,state,stage){
+function solveEdges(n,state,stage,opts){
+  var fastEdges=!!(opts&&opts.fast);
   var es=new EdgeSys(n);
   var macroDefs=[['P',"Uw' R U R' F R' F' R Uw"],['flip',"R U R' F R' F' R"],
                  ['Pdw',"Dw' R U R' F R' F' R Dw"]];
+  if(fastEdges){
+    macroDefs.push(['P2',"Uw R U R' F R' F' R Uw'"]);
+    macroDefs.push(['Pdw2',"Dw R U R' F R' F' R Dw'"]);
+    macroDefs.push(['PL',"Lw' U L U' F' L F L' Lw"]);
+    macroDefs.push(['PR',"Rw U' R' U F R F' R' Rw'"]);
+  }
   if(n===5)macroDefs.push(['parity',"2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2"]);
   var macros=macroDefs.map(function(md){
     var alg=parseAlg(n,md[1],stage);
@@ -1300,11 +1309,11 @@ function solveEdges(n,state,stage){
     }
     return null;
   }
-  var enc=es.encode(state),seq=[],visited={},early=true,stall=0,lastScore=es.score(enc);
+  var enc=es.encode(state),seq=[],visited={},early=!fastEdges,stall=0,lastScore=es.score(enc);
   visited[enc.join('|')]=1;
   for(var step=0;step<80;step++){
     if(es.score(enc)[0]===12)break;
-    if(stall>=6){
+    if(stall>=(fastEdges?4:6)){
       var ins=wingInsertion();
       if(ins){
         state=applySeq(state,ins);seq=seq.concat(ins);
@@ -1330,7 +1339,12 @@ function solveEdges(n,state,stage){
         var sc=es.score(enc2);
         var cand={paired:sc[0],good:sc[1],depth:node.path.length,
                   setup:node.path,enc:enc2,mac:mac};
-        if(!best||cand.paired>best.paired||
+        cand.value=(cand.paired-baseScore[0])*12+(cand.good-baseScore[1])
+          -(node.path.length+mac.alg.length)*((opts&&opts.weight)||0.45);
+        if(fastEdges){
+          if(!best||cand.value>best.value||
+             (cand.value===best.value&&cand.paired>best.paired))best=cand;
+        }else if(!best||cand.paired>best.paired||
            (cand.paired===best.paired&&cand.good>best.good)||
            (cand.paired===best.paired&&cand.good===best.good&&cand.depth<best.depth))best=cand;
       });
@@ -1678,7 +1692,405 @@ function solve3(cubies){
     angle:MOVES[m].angle,source:'solver'};});
 }
 
-global.EasyCubeSolver={solveTutorial:solveTutorial,solve3:solve3,
+/* ---------- versi cepat: 2x2 hampir optimal, 4x4/5x5 reduksi efisien ----------
+   2x2: pencarian dua arah (bidirectional BFS) dari posisi saat ini.
+   4x4/5x5: reduksi efisien — bar insertion center (sekali sisip memperbaiki
+   2-3 center), pairing edge pencarian, parity, lalu 3x3 Kociemba — kemudian
+   urutan gerakan dikompresi. Bukan optimal mutlak untuk 4x4/5x5 (solver
+   optimal 4x4/5x5 tidak praktis di HP), tapi jauh lebih pendek dari tutorial
+   dan bukan urutan balik acakan. */
+function optimizeSeq(seq){
+  var out=seq.map(function(mv){
+    return {axis:mv.axis,layers:mv.layers.slice(),angle:mv.angle,stage:mv.stage};
+  });
+  function norm(a){a=((a%360)+360)%360;return a===270?-90:a;}
+  function sameLayers(a,b){
+    return a.length===b.length&&a.every(function(l){return b.indexOf(l)>=0;});
+  }
+  var changed=true,guard=0;
+  while(changed&&guard++<60){
+    changed=false;
+    var res=[];
+    out.forEach(function(mv){
+      var cur={axis:mv.axis,layers:mv.layers.slice(),angle:norm(mv.angle),stage:mv.stage};
+      if(cur.angle===0){changed=true;return;}
+      var last=res[res.length-1];
+      if(last&&last.axis===cur.axis&&sameLayers(last.layers,cur.layers)){
+        var total=norm(last.angle+cur.angle);
+        res.pop();changed=true;
+        if(total!==0)res.push({axis:cur.axis,layers:cur.layers,angle:total,stage:last.stage});
+        return;
+      }
+      if(last&&last.axis===cur.axis&&last.angle===cur.angle&&
+         last.layers.every(function(l){return cur.layers.indexOf(l)<0;})){
+        res.pop();changed=true;
+        res.push({axis:cur.axis,layers:last.layers.concat(cur.layers),
+          angle:cur.angle,stage:last.stage});
+        return;
+      }
+      res.push(cur);
+    });
+    out=res;
+    /* gerakan seporos selalu komutatif: geser gerakan yang bisa digabung
+       melewati gerakan seporos di tengahnya */
+    for(var i=0;i+2<out.length;i++){
+      var a=out[i],b=out[i+1],c=out[i+2];
+      if(a.axis===c.axis&&b.axis===a.axis&&
+         (sameLayers(a.layers,c.layers)||
+          (a.angle===c.angle&&a.layers.every(function(l){return c.layers.indexOf(l)<0;})))){
+        out[i+1]=c;out[i+2]=b;changed=true;
+      }
+    }
+  }
+  return out;
+}
+function barInsertionFast(cs,colors,face,done,stage){
+  var n=cs.n,faceKey=face?face.join(','):null;
+  if(!cs._barCache){
+    cs._barCache=["Rw U Rw'","Rw U2 Rw'","Rw U' Rw'"].map(function(algStr){
+      var A0=parseAlg(n,algStr,stage);
+      var dest0=cs.pos.map(function(p){
+        var q=p;
+        A0.forEach(function(mv){
+          if(mv.layers.indexOf(q[mv.axis])>=0)q=rot(q,mv.axis,mv.angle);
+        });
+        return cs.idx[q.join(',')];
+      });
+      var moved0=[],seenC={},cycles0=[];
+      dest0.forEach(function(d,i){
+        if(d===i||seenC[i])return;
+        var cyc=[],cur=i;
+        while(!seenC[cur]){seenC[cur]=1;cyc.push(cur);cur=dest0[cur];}
+        cycles0.push(cyc);moved0=moved0.concat(cyc);
+      });
+      var pairsIdx=[];
+      cycles0.forEach(function(cyc){
+        for(var k=0;k<cyc.length;k++){
+          pairsIdx.push([moved0.indexOf(cyc[k]),moved0.indexOf(cyc[(k+1)%cyc.length])]);
+        }
+      });
+      return {A:A0,moved:moved0,pairsIdx:pairsIdx};
+    });
+  }
+  function tupleKey(t){
+    var k=0;
+    for(var i=0;i<t.length;i++)k=k*64+t[i];
+    return k;
+  }
+  var bestOverall=null;
+  for(var ai=0;ai<cs._barCache.length;ai++){
+    var cache=cs._barCache[ai],A=cache.A,moved=cache.moved,pairsIdx=cache.pairsIdx;
+    var maxGain=moved.length;
+    if(!cs._goalColors){
+      cs._goalColors=cs.faceKeys.map(function(k){return DIR_COLOR[k];});
+      cs._isFixed=cs.pos.map(function(p){return n===5&&centerType(p,5)===0;});
+    }
+    var evaluate=function(images){
+      var gain=0,lossOther=0;
+      for(var pi=0;pi<pairsIdx.length;pi++){
+        var srcImg=images[pairsIdx[pi][0]],dstImg=images[pairsIdx[pi][1]];
+        if(cs._isFixed[dstImg])return null;
+        var fk=cs.faceKeys[dstImg],gc=cs._goalColors[dstImg];
+        var before=colors[dstImg]===gc,after=colors[srcImg]===gc;
+        if(done[fk]&&before&&!after)return null;
+        if(!faceKey||fk===faceKey)gain+=(after?1:0)-(before?1:0);
+        else if(before&&!after)lossOther++;
+      }
+      return gain>=1?{gain:gain,lossOther:lossOther}:null;
+    };
+    var q=[{cur:moved.slice(),parent:null,move:null,depth:0,last:-1}],
+        seen=new Map(),best=null,qi=0;
+    seen.set(tupleKey(moved),1);
+    while(qi<q.length){
+      var node=q[qi++];
+      var ev=evaluate(node.cur);
+      if(ev){
+        var total=2*node.depth+A.length;
+        var score=total/ev.gain+0.4*ev.lossOther;
+        if(!best||score<best.score){
+          var setupPath=[],curNode=node;
+          while(curNode.parent){setupPath.unshift(curNode.move);curNode=curNode.parent;}
+          best={score:score,setup:setupPath,total:total,gain:ev.gain,A:A};
+        }
+        if(ev.gain>=maxGain&&node.depth<=1)break;
+      }
+      var cap=best?(best.gain>=2&&best.total<=5?1:2):4;
+      if(node.depth>=cap)continue;
+      if(best&&2*(node.depth+1)+A.length>best.total+4)continue;
+      if(!cs._setupFast){
+        var halfF=n-1;
+        cs._setupFast=cs.setupMoves.filter(function(sm2){
+          return sm2.mv.layers.length===2||
+            Math.abs(sm2.mv.layers[0])===halfF;
+        });
+      }
+      for(var smi=0;smi<cs._setupFast.length;smi++){
+        var sm=cs._setupFast[smi];
+        if(sm.mv.axis===node.last)continue;
+        var ns=new Array(node.cur.length),any=false;
+        for(var ii=0;ii<node.cur.length;ii++){
+          ns[ii]=sm.dest[node.cur[ii]];
+          if(ns[ii]!==node.cur[ii])any=true;
+        }
+        if(!any)continue;
+        var key=tupleKey(ns);
+        if(seen.has(key))continue;
+        seen.set(key,1);
+        q.push({cur:ns,parent:node,move:sm.mv,depth:node.depth+1,last:sm.mv.axis});
+      }
+    }
+    if(best&&(!bestOverall||best.score<bestOverall.score))bestOverall=best;
+    if(bestOverall&&bestOverall.score<=4)break;
+  }
+  if(!bestOverall)return null;
+  var setupSt=bestOverall.setup.map(function(mv){
+    return {axis:mv.axis,layers:mv.layers,angle:mv.angle,stage:stage};
+  });
+  return {seq:invSeq(setupSt).concat(bestOverall.A).concat(setupSt),
+    gain:bestOverall.gain,total:bestOverall.total,score:bestOverall.score};
+}
+function solveCentersFast(n,state,stage,faceOrder){
+  var cs=new CenterSys(n),seq=[];
+  var fixed=cs.solveFixed(state,stage);
+  seq=seq.concat(fixed.seq);state=fixed.state;
+  function wrongCount(colors){
+    var w=0;
+    for(var i=0;i<colors.length;i++){
+      if(colors[i]!==DIR_COLOR[cs.faceKeys[i]])w++;
+    }
+    return w;
+  }
+  var guard=0;
+  while(guard++<80){
+    var colors=cs.colors(state);
+    if(wrongCount(colors)===0)break;
+    var bar=barInsertionFast(cs,colors,null,{},stage);
+    if(bar&&bar.gain>=2){
+      state=applySeq(state,bar.seq);seq=seq.concat(bar.seq);continue;
+    }
+    /* gain 1 saja: bandingkan dengan cycle insertion per muka */
+    var chosen=bar;
+    for(var fi=0;fi<faceOrder.length;fi++){
+      var face=faceOrder[fi];
+      var faceWrong=cs.pos.some(function(p,i){
+        return faceDir(p,n).join(',')===face.join(',')&&
+          colors[i]!==DIR_COLOR[face.join(',')];
+      });
+      if(!faceWrong)continue;
+      var cyc=null;
+      try{cyc=cs.cycleInsertion(colors,face,{},stage);}catch(e){cyc=null;}
+      if(cyc&&(!chosen||cyc.length<chosen.score)){
+        chosen={seq:cyc,gain:1,total:cyc.length,score:cyc.length};
+      }
+      break;
+    }
+    if(!chosen)break;
+    state=applySeq(state,chosen.seq);seq=seq.concat(chosen.seq);
+  }
+  var colors2=cs.colors(state);
+  if(wrongCount(colors2)!==0){
+    var rest=solveCenters(n,state,stage);
+    seq=seq.concat(rest.seq);state=rest.state;
+  }
+  return {seq:seq,state:state};
+}
+function solveReductionFast(n,state,faceOrder){
+  var c=solveCentersFast(n,state,'Solver cepat · Buat center',faceOrder);
+  var best=null;
+  [0.45,0.25].forEach(function(w){
+    try{
+      var cand=finishReductionFast(n,c.state,w);
+      var len=optimizeSeq(c.seq.concat(cand.seq)).length;
+      if(!best||len<best.len)best={len:len,seq:cand.seq,state:cand.state};
+    }catch(e){/* coba bobot lain */}
+  });
+  if(!best)throw new Error('reduksi cepat gagal');
+  var state2=best.state,seq=c.seq.concat(best.seq);
+  var steps3=solve3(reducedCubies(n,state2));
+  if(!steps3)throw new Error('tahap 3x3 cepat gagal');
+  var half=n-1;
+  var mapped=steps3.map(function(m){
+    return {axis:AXIS_IDX[m.axis],layers:[m.layer*half],angle:m.angle,
+      stage:'Solver cepat · Selesaikan seperti 3×3'};
+  });
+  state2=applySeq(state2,mapped);seq=seq.concat(mapped);
+  if(!isSolvedState(state2))throw new Error('reduksi cepat belum solved');
+  return optimizeSeq(seq);
+}
+function finishReductionFast(n,state,weight){
+  var seq=[];
+  var e=solveEdges(n,state,'Solver cepat · Pairing edge',{fast:true,weight:weight});
+  seq=seq.concat(e.seq);state=e.state;
+  var info=parityInfo(reducedCubies(n,state));
+  if(info.eoOdd){
+    var alg=parseAlg(n,"2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2",
+      'Solver cepat · Parity edge terbalik');
+    state=applySeq(state,alg);seq=seq.concat(alg);
+    info=parityInfo(reducedCubies(n,state));
+  }
+  if(info.permMismatch){
+    if(n!==4)throw new Error('parity permutasi tidak terduga di 5x5');
+    var alg2=parseAlg(n,"2R2 U2 2R2 Uw2 2R2 Uw2",'Solver cepat · Parity dua edge tertukar');
+    state=applySeq(state,alg2);seq=seq.concat(alg2);
+  }
+  return {seq:seq,state:state};
+}
+/* 2x2 cepat: bidirectional BFS, sudut DBL tetap, gerakan U/R/F */
+function solve2Fast(state){
+  var POS=[[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
+  function encode(st){
+    var byPos={};
+    st.forEach(function(pc){byPos[pc.p.join(',')]=pc;});
+    var out='';
+    POS.forEach(function(p){
+      var pc=byPos[p.join(',')];
+      for(var ax=0;ax<3;ax++){
+        var d=[0,0,0];d[ax]=p[ax];
+        for(var i=0;i<pc.s.length;i++){
+          if(pc.s[i][0].join(',')===d.join(',')){out+=pc.s[i][1];break;}
+        }
+      }
+    });
+    return out;
+  }
+  if(isSolvedState(state))return [];
+  /* target: orientasi solved yang sudut DBL-nya sama persis dengan posisi saat ini */
+  var dbl=state.filter(function(pc){return pc.p.join(',')==='-1,-1,-1';})[0];
+  var target=null,rotations=[solvedState(2)],seenRot={};
+  seenRot[encode(rotations[0])]=1;
+  for(var ri=0;ri<rotations.length&&!target;ri++){
+    var cand=rotations[ri];
+    var candDbl=cand.filter(function(pc){return pc.p.join(',')==='-1,-1,-1';})[0];
+    var same=dbl.s.every(function(st){
+      return candDbl.s.some(function(cs2){
+        return cs2[0].join(',')===st[0].join(',')&&cs2[1]===st[1];
+      });
+    });
+    if(same){target=cand;break;}
+    [0,1,2].forEach(function(axis){
+      var ns=applyMove(cand,{axis:axis,layers:[-1,1],angle:90});
+      var key=encode(ns);
+      if(!seenRot[key]){seenRot[key]=1;rotations.push(ns);}
+    });
+  }
+  if(!target)throw new Error('target 2x2 cepat tidak ditemukan');
+  var moveDefs=[];
+  ['U','R','F'].forEach(function(name,fi){
+    ['', '2', "'"].forEach(function(suf){
+      moveDefs.push({face:fi,mv:parseAlg(2,name+suf,'Solver cepat 2×2')[0]});
+    });
+  });
+  /* permutasi 24 stiker untuk tiap gerakan */
+  var slots=[];
+  POS.forEach(function(p){
+    for(var ax=0;ax<3;ax++){var d=[0,0,0];d[ax]=p[ax];slots.push({p:p,d:d});}
+  });
+  var perms=moveDefs.map(function(md){
+    var mv=md.mv,perm=new Array(24);
+    slots.forEach(function(slot,i){
+      var p=slot.p,d=slot.d;
+      if(p[mv.axis]===mv.layers[0]){p=rot(p,mv.axis,mv.angle);d=rot(d,mv.axis,mv.angle);}
+      for(var j=0;j<24;j++){
+        if(slots[j].p.join(',')===p.join(',')&&slots[j].d.join(',')===d.join(',')){
+          perm[j]=i;break;
+        }
+      }
+    });
+    return perm;
+  });
+  function applyKey(key,mi){
+    var perm=perms[mi],out='';
+    for(var j=0;j<24;j++)out+=key[perm[j]];
+    return out;
+  }
+  var startKey=encode(state),targetKey=encode(target);
+  if(startKey===targetKey)return [];
+  function makeSide(rootKey){
+    var nodes={},byState={};
+    var rootId=rootKey+'|3';
+    nodes[rootId]={key:rootKey,parent:null,move:-1,depth:0,lastFace:3};
+    byState[rootKey]=rootId;
+    return {nodes:nodes,byState:byState,frontier:[rootId],depth:0};
+  }
+  var fwd=makeSide(startKey),bwd=makeSide(targetKey);
+  var best=null;
+  function expand(side,other){
+    var next=[];
+    side.frontier.forEach(function(id){
+      var node=side.nodes[id];
+      moveDefs.forEach(function(md,mi){
+        if(md.face===node.lastFace)return;
+        var nk=applyKey(node.key,mi);
+        var nid=nk+'|'+md.face;
+        if(side.nodes[nid])return;
+        side.nodes[nid]={key:nk,parent:id,move:mi,depth:node.depth+1,lastFace:md.face};
+        if(!side.byState[nk])side.byState[nk]=nid;
+        next.push(nid);
+        var otherId=other.byState[nk];
+        if(otherId){
+          var total=node.depth+1+other.nodes[otherId].depth;
+          if(!best||total<best.total){
+            best={total:total,
+              fwdId:(side===fwd?nid:otherId),
+              bwdId:(side===fwd?otherId:nid)};
+          }
+        }
+      });
+    });
+    side.frontier=next;side.depth++;
+  }
+  var guard=0;
+  while(guard++<14){
+    expand(fwd,bwd);
+    if(best&&fwd.depth+bwd.depth>=best.total)break;
+    expand(bwd,fwd);
+    if(best&&fwd.depth+bwd.depth>=best.total)break;
+    if(!fwd.frontier.length||!bwd.frontier.length)break;
+  }
+  if(!best)throw new Error('solver cepat 2x2 gagal');
+  var fwdMoves=[],cur=best.fwdId;
+  while(fwd.nodes[cur].parent){fwdMoves.unshift(fwd.nodes[cur].move);cur=fwd.nodes[cur].parent;}
+  var bwdMoves=[],cur2=best.bwdId;
+  while(bwd.nodes[cur2].parent){bwdMoves.push(bwd.nodes[cur2].move);cur2=bwd.nodes[cur2].parent;}
+  /* bwdMoves: gerakan dari target menuju titik temu; balik + invers untuk pulang */
+  var seq=fwdMoves.map(function(mi){return moveDefs[mi].mv;});
+  bwdMoves.forEach(function(mi){
+    var mv=moveDefs[mi].mv;
+    seq.push({axis:mv.axis,layers:mv.layers.slice(),
+      angle:Math.abs(mv.angle)===180?180:-mv.angle,stage:mv.stage});
+  });
+  if(!isSolvedState(applySeq(state,seq)))throw new Error('verifikasi solver cepat 2x2 gagal');
+  return seq;
+}
+function solveFast(n,cubies){
+  var state=stateFromGame(n,cubies),seq;
+  if(n===2){
+    seq=solve2Fast(state);
+  }else if(n===3){
+    var raw=solve3(cubies);
+    if(!raw)throw new Error('solver cepat 3x3 gagal');
+    seq=raw.map(function(m){
+      return {axis:AXIS_IDX[m.axis],layers:[m.layer],angle:m.angle,
+        stage:'Solver tercepat 3×3'};
+    });
+    /* layers 3x3 internal: -1/1, samakan skala dengan ukuran lain (x2) di bawah */
+    seq.forEach(function(mv){mv.layers=mv.layers.map(function(l){return l*2;});});
+  }else if(n===4||n===5){
+    seq=solveReductionFast(n,state,
+      [[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,0,0]]);
+  }else{
+    throw new Error('ukuran tidak didukung solver cepat');
+  }
+  if(n!==3)seq=optimizeSeq(seq);
+  if(!isSolvedState(applySeq(state,seq)))throw new Error('verifikasi solver cepat gagal');
+  return seq.map(function(mv){
+    return {axis:'xyz'[mv.axis],
+      layers:mv.layers.map(function(l){return l/2;}),
+      angle:mv.angle,stage:mv.stage,source:'fast'};
+  });
+}
+
+global.EasyCubeSolver={solveTutorial:solveTutorial,solve3:solve3,solveFast:solveFast,
   _test:{solvedState:solvedState,applySeq:applySeq,parseAlg:parseAlg,
     isSolvedState:isSolvedState,allMoves:allMoves,simplifySeq:simplifySeq}};
 })(typeof window!=='undefined'?window:globalThis);
@@ -1694,6 +2106,8 @@ var statusEl=document.getElementById('gameStatus');
 var winEl=document.getElementById('winBanner');
 var undoBtn=document.getElementById('btnUndo');
 var solveBtn=document.getElementById('btnSolve');
+var solveFastBtn=document.getElementById('btnSolveFast');
+var solveTitleEl=document.getElementById('solveTitle');
 var solvePanel=document.getElementById('solvePanel');
 var solveStatusEl=document.getElementById('solveStatus');
 var solveTokensEl=document.getElementById('solveTokens');
@@ -1857,7 +2271,9 @@ function updateStats(){
   movesEl.textContent=G.moves;
   timeEl.textContent=fmtTime(G.elapsed+(G.timerRunning?Date.now()-G.timerStart:0));
   undoBtn.disabled=G.undoStack.length===0||G.scrambling||G.solving;
-  solveBtn.disabled=G.scrambling||G.solving||G.busy||G.solved||(!G.scrambled&&G.moves===0);
+  var solveDisabled=G.scrambling||G.solving||G.busy||G.solved||(!G.scrambled&&G.moves===0);
+  solveBtn.disabled=solveDisabled;
+  if(solveFastBtn)solveFastBtn.disabled=solveDisabled;
 }
 setInterval(function(){if(G.timerRunning)updateStats();},200);
 function setStatus(t){statusEl.textContent=t;}
@@ -1962,7 +2378,7 @@ function scramble(){
             if(!isLast)return;
             if(isSolved()){addMoves(6,true);return;}
             G.scrambling=false;
-            setStatus('Sudah diacak — selamat bermain, atau ketuk Selesaikan step by step.');
+            setStatus('Sudah diacak — selamat bermain, atau ketuk Selesaikan step by step / cepat.');
             updateStats();
           }});
       })(last&&i===k-1,{axis:axis,layer:layer,angle:angle});
@@ -2146,18 +2562,24 @@ function updateSolveUI(){
   solveNextBtn.disabled=G.busy||G.solvePlaying||idx>=total;
   updateStats();
 }
-function startSolve(){
+function startSolve(mode){
   if(G.scrambling||G.solving||G.busy)return;
   if(isSolved()){setStatus('Kubus sudah solved — ketuk Acak untuk main lagi.');return;}
   solveBtn.disabled=true;
-  setStatus(G.n===3?'Mencari gerakan tercepat menyelesaikan 3×3…'
-    :'Menyusun langkah sesuai tutorial '+G.n+'×'+G.n+'…');
+  if(solveFastBtn)solveFastBtn.disabled=true;
+  G.solveMode=mode;
+  setStatus(mode==='fast'
+    ?'Mencari solusi cepat '+G.n+'×'+G.n+' dari posisi saat ini…'+(G.n>=5?' (bisa beberapa detik)':'')
+    :(G.n===3?'Mencari gerakan tercepat menyelesaikan 3×3…'
+    :'Menyusun langkah sesuai tutorial '+G.n+'×'+G.n+'…'));
   var n=G.n,cubies=G.cubies;
   setTimeout(function(){
     if(n!==G.n||G.solving)return;
     var steps=null;
     try{
-      if(n===3){
+      if(mode==='fast'){
+        steps=window.EasyCubeSolver.solveFast(n,cubies);
+      }else if(n===3){
         var raw=window.EasyCubeSolver.solve3(cubies);
         if(raw)steps=raw.map(function(m){
           return {axis:m.axis,layers:[m.layer],angle:m.angle,
@@ -2171,16 +2593,25 @@ function startSolve(){
       setStatus('Solver gagal membaca kubus — ketuk Acak untuk coba lagi.');
       updateStats();return;
     }
-    beginSolve(steps);
+    beginSolve(steps,mode);
   },40);
 }
-function beginSolve(steps){
+function beginSolve(steps,mode){
   G.solveSteps=steps;
-  solveNoteEl.innerHTML=G.n===3
+  if(solveTitleEl)solveTitleEl.textContent=mode==='fast'
+    ?'Menyelesaikan cepat ⚡ ('+steps.length+' gerakan)'
+    :'Menyelesaikan step by step ('+steps.length+' gerakan)';
+  solveNoteEl.innerHTML=mode==='fast'
+    ?(G.n===2
+      ?'<strong>Solver cepat 2×2</strong> mencari solusi terpendek dari posisi kubus saat ini (pencarian dua arah, biasanya ≤11 gerakan) — bukan mengulang urutan acakan. Code-nya ada di bawah tombol.'
+      :(G.n===3
+        ?'<strong>Solver tercepat 3×3</strong> (Kociemba dua fase) mencari gerakan tercepat dari posisi kubus saat ini — biasanya sekitar 18–22 gerakan, bukan mengulang urutan acakan. Code-nya ada di bawah tombol.'
+        :'<strong>Solver cepat '+G.n+'×'+G.n+'</strong> memakai reduksi efisien (center bar insertion, pairing edge pencarian, parity, lalu 3×3 tercepat) dari posisi saat ini — jauh lebih pendek dari tutorial, tapi <strong>bukan optimal mutlak</strong> untuk '+G.n+'×'+G.n+'. Bukan mengulang urutan acakan. Code-nya ada di bawah tombol.'))
+    :(G.n===3
     ?'Khusus <strong>3×3</strong>, ini <strong>solver sungguhan</strong> (Kociemba dua fase) yang mencari gerakan tercepat dari posisi kubus saat ini — biasanya sekitar 18–22 gerakan, bukan mengulang urutan acakan.'
     :(G.n===2
       ?'Mengikuti <strong>metode tutorial 2×2</strong>: lapis pertama putih, posisikan sudut kuning, lalu putar sudut kuning — bukan mengulang urutan acakan. Code-nya ada di bawah tombol.'
-      :'Mengikuti <strong>metode reduksi tutorial '+G.n+'×'+G.n+'</strong>: buat center, pairing edge, parity bila muncul, lalu selesaikan seperti 3×3 dengan gerakan tercepat — bukan mengulang urutan acakan. Code-nya ada di bawah tombol.');
+      :'Mengikuti <strong>metode reduksi tutorial '+G.n+'×'+G.n+'</strong>: buat center, pairing edge, parity bila muncul, lalu selesaikan seperti 3×3 dengan gerakan tercepat — bukan mengulang urutan acakan. Code-nya ada di bawah tombol.'));
   G.solveIdx=0;G.solving=true;G.solvePlaying=false;G.solveGen++;
   G.solveTimerWasRunning=G.timerRunning;
   G.undoStack=[];
@@ -2247,7 +2678,8 @@ function closeSolve(){
   }
   updateStats();
 }
-solveBtn.addEventListener('click',startSolve);
+solveBtn.addEventListener('click',function(){startSolve('step');});
+if(solveFastBtn)solveFastBtn.addEventListener('click',function(){startSolve('fast');});
 solvePlayBtn.addEventListener('click',function(){
   if(!G.solving||G.solveIdx>=G.solveSteps.length)return;
   G.solvePlaying=!G.solvePlaying;
