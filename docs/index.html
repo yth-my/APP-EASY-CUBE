@@ -168,21 +168,26 @@ footer{margin-top:56px;border-top:1px solid var(--line);padding-top:18px;color:v
 .btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.4;cursor:default;transform:none}
 .btn.solve{grid-column:1/-1;background:var(--green);border-color:var(--green);color:#fff}
-.solve-panel{background:var(--surface);border:2px solid var(--green);border-radius:14px;padding:14px;margin-top:12px;text-align:left}
-.solve-panel h2{font-size:1.08rem;margin:0 0 4px}
-.solve-note{margin:0 0 10px;color:var(--muted);font-size:.88rem;line-height:1.5}
-.solve-status{margin:0 0 10px;font-weight:700;min-height:2.8em}
+.solve-panel{background:var(--surface);border:2px solid var(--green);border-radius:14px;padding:10px;margin-top:10px;text-align:left}
+.solve-panel h2{font-size:1.02rem;margin:8px 0 4px}
+.solve-note{margin:0 0 8px;color:var(--muted);font-size:.86rem;line-height:1.45}
+.solve-status{margin:8px 0;font-weight:700;min-height:2.6em}
 .solve-status b{color:var(--accent)}
-.solve-tokens{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 12px}
+.solve-status .stage{display:block;color:var(--green);font-size:.86rem;letter-spacing:.02em}
+.solve-tokens{display:flex;flex-wrap:wrap;gap:5px;margin:0;max-height:132px;overflow-y:auto;padding:2px;scroll-behavior:smooth}
 .solve-tokens span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;font-size:.84rem;border:2px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:8px;padding:3px 7px}
 .solve-tokens span.done{opacity:.42;text-decoration:line-through}
 .solve-tokens span.current{background:var(--accent);border-color:var(--accent);color:#fff;opacity:1;text-decoration:none}
-.solve-controls{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:8px}
-.solve-controls button{font:inherit;font-weight:900;font-size:.92rem;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 6px;cursor:pointer;min-height:48px}
+.solve-controls{display:grid;grid-template-columns:1.25fr 1fr 1fr .85fr;gap:7px}
+.solve-controls button{font:inherit;font-weight:900;font-size:.9rem;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 4px;cursor:pointer;min-height:48px;white-space:nowrap}
 .solve-controls button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .solve-controls button:active{transform:scale(.97)}
 .solve-controls button:disabled{opacity:.38;cursor:default;transform:none}
-@media(max-width:420px){.solve-controls{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){.solve-controls{grid-template-columns:1.25fr 1fr 1fr .85fr;gap:6px}.solve-controls button{font-size:.84rem}}
+/* saat panel Selesaikan terbuka kubus dikecilkan supaya gerakan + tombol terlihat satu layar */
+.game.solving .board-wrap{max-width:min(320px,86vw);margin:0 auto}
+.game.solving .stats{margin-top:8px}
+.game.solving .hint{display:none}
 .hint{text-align:center;color:var(--muted);font-size:.9rem;margin:14px 6px 0;line-height:1.55}
 /* setting / tutorial */
 .setting-bar{position:sticky;top:0;z-index:30;background:color-mix(in srgb, var(--bg) 94%, transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -263,20 +268,20 @@ section{scroll-margin-top:136px}
   </div>
 
   <div class="solve-panel" id="solvePanel" hidden>
-    <h2>Menyelesaikan step by step</h2>
-    <p class="solve-note" id="solveNote">Peragaan ini mengikuti <strong>urutan balik acakan dan gerakanmu sendiri</strong> sampai kubus kembali solved — bukan solver optimal dan bukan metode tutorial. Cocok untuk melihat jalan pulangnya satu gerakan demi satu.</p>
-    <p class="solve-status" id="solveStatus" aria-live="polite"></p>
-    <div class="solve-tokens" id="solveTokens" aria-label="Urutan gerakan penyelesaian"></div>
     <div class="solve-controls">
       <button type="button" class="primary" id="btnSolvePlay">▶ Putar</button>
       <button type="button" id="btnSolvePrev">◀ Mundur</button>
       <button type="button" id="btnSolveNext">Maju ▶</button>
       <button type="button" id="btnSolveClose">Tutup</button>
     </div>
+    <p class="solve-status" id="solveStatus" aria-live="polite"></p>
+    <h2>Menyelesaikan step by step</h2>
+    <p class="solve-note" id="solveNote"></p>
+    <div class="solve-tokens" id="solveTokens" aria-label="Code urutan gerakan penyelesaian"></div>
   </div>
 
   <p class="hint" id="gameHint">Geser <strong>stiker</strong> untuk memutar sisi · geser <strong>latar</strong> di sekeliling kubus untuk memutar pandangan.<br>
-  Setelah diacak, tombol <strong>Selesaikan step by step</strong> memperagakan penyelesaiannya satu gerakan demi satu. Tutorial cara menyelesaikan ada di <strong>Setting</strong>. Keyboard: tombol U D R L F B, Shift untuk aksen.</p>
+  Setelah diacak, tombol <strong>Selesaikan step by step</strong> memperagakan penyelesaiannya satu gerakan demi satu: 2×2, 4×4, dan 5×5 mengikuti metode tutorial, khusus 3×3 mencari gerakan tercepat. Tutorialnya ada di <strong>Setting</strong>. Keyboard: tombol U D R L F B, Shift untuk aksen.</p>
 </main>
 </div>
 
@@ -681,395 +686,795 @@ section{scroll-margin-top:136px}
 <div class="toast" id="toast">Rumus disalin ✓</div>
 
 <script>
-/* ===== game rubik 2x2 - 5x5 (canvas 3d ringan, tanpa library) ===== */
-(function(){
-var canvas=document.getElementById('cube');
-var ctx=canvas.getContext('2d');
-var movesEl=document.getElementById('statMoves');
-var timeEl=document.getElementById('statTime');
-var statusEl=document.getElementById('gameStatus');
-var winEl=document.getElementById('winBanner');
-var undoBtn=document.getElementById('btnUndo');
-var solveBtn=document.getElementById('btnSolve');
-var solvePanel=document.getElementById('solvePanel');
-var solveStatusEl=document.getElementById('solveStatus');
-var solveTokensEl=document.getElementById('solveTokens');
-var solvePlayBtn=document.getElementById('btnSolvePlay');
-var solvePrevBtn=document.getElementById('btnSolvePrev');
-var solveNextBtn=document.getElementById('btnSolveNext');
-var solveNoteEl=document.getElementById('solveNote');
-var FACE_COLORS=[
-  {d:[0,1,0],c:'#f8fafc'},   /* atas putih */
-  {d:[0,-1,0],c:'#facc15'},  /* bawah kuning */
-  {d:[0,0,1],c:'#22c55e'},   /* depan hijau */
-  {d:[0,0,-1],c:'#3b82f6'},  /* belakang biru */
-  {d:[1,0,0],c:'#ef4444'},   /* kanan merah */
-  {d:[-1,0,0],c:'#f97316'}   /* kiri oranye */
-];
+/* ===== solver Selesaikan: 3x3 tercepat (Kociemba), 2x2/4x4/5x5 metode tutorial =====
+   2x2: tiga tahap tutorial. 4x4/5x5: reduksi tutorial (center -> pairing edge ->
+   parity bila muncul -> selesaikan seperti 3x3 dengan gerakan tercepat).
+   Bukan urutan balik acakan. */
+(function(global){
+'use strict';
+var DIR_COLOR={'0,1,0':'W','0,-1,0':'Y','0,0,1':'G','0,0,-1':'B','1,0,0':'R','-1,0,0':'O'};
+var COLOR_HEX={W:'#f8fafc',Y:'#facc15',G:'#22c55e',B:'#3b82f6',R:'#ef4444',O:'#f97316'};
+var HEX_COLOR={}; Object.keys(COLOR_HEX).forEach(function(k){HEX_COLOR[COLOR_HEX[k]]=k;});
 var AXIS_IDX={x:0,y:1,z:2};
-var G={
-  n:3,cubies:[],yaw:-0.62,pitch:0.55,
-  anim:null,queue:[],busy:false,gen:0,scrambling:false,
-  moves:0,undoStack:[],history:[],scrambled:false,solved:false,solving:false,solveSteps:[],solveIdx:0,solvePlaying:false,solveGen:0,solveTimerWasRunning:false,
-  timerRunning:false,timerStart:0,elapsed:0,speed:1,
-  cssSize:320,hitPolys:[]
-};
-function coords(n){var a=[],s=-(n-1)/2;for(var i=0;i<n;i++)a.push(s+i);return a;}
-function buildCube(n){
-  G.cubies=[];
-  var cs=coords(n),half=(n-1)/2;
+function coords(n){var a=[],i;for(i=0;i<n;i++)a.push(-(n-1)+2*i);return a;}
+function rot(v,axis,deg){
+  var x=v[0],y=v[1],z=v[2],t=((deg/90)%4+4)%4,i,tmp;
+  for(i=0;i<t;i++){
+    if(axis===0){tmp=y;y=-z;z=tmp;}
+    else if(axis===1){tmp=x;x=z;z=-tmp;}
+    else{tmp=x;x=-y;y=tmp;}
+  }
+  return [x,y,z];
+}
+function solvedState(n){
+  var cs=coords(n),half=n-1,pieces=[];
   cs.forEach(function(x){cs.forEach(function(y){cs.forEach(function(z){
-    var stickers=[];
-    FACE_COLORS.forEach(function(f){
-      var v=[x,y,z],idx=f.d[0]!==0?0:(f.d[1]!==0?1:2);
-      if(v[idx]===f.d[idx]*half)stickers.push({d:f.d.slice(),c:f.c});
+    if(x===0&&y===0&&z===0)return;
+    var st=[];
+    Object.keys(DIR_COLOR).forEach(function(key){
+      var d=key.split(',').map(Number);
+      var idx=d[0]!==0?0:(d[1]!==0?1:2);
+      if([x,y,z][idx]===d[idx]*half)st.push([d,DIR_COLOR[key]]);
     });
-    G.cubies.push({p:[x,y,z],s:stickers});
+    if(st.length)pieces.push({p:[x,y,z],s:st});
   });});});
+  return pieces;
 }
-function rotVec(v,axis,rad){
-  var c=Math.cos(rad),s=Math.sin(rad),x=v[0],y=v[1],z=v[2];
-  if(axis==='x')return [x,y*c-z*s,y*s+z*c];
-  if(axis==='y')return [x*c+z*s,y,-x*s+z*c];
-  return [x*c-y*s,x*s+y*c,z];
-}
-function snap(v){return Math.round(v*2)/2;}
-function commitMove(axis,layer,deg){
-  var rad=deg*Math.PI/180,idx=AXIS_IDX[axis];
-  G.cubies.forEach(function(cu){
-    if(Math.abs(cu.p[idx]-layer)>0.01)return;
-    cu.p=rotVec(cu.p,axis,rad).map(snap);
-    cu.s.forEach(function(st){st.d=rotVec(st.d,axis,rad).map(function(v){return Math.round(v);});});
+function applyMove(state,mv){
+  return state.map(function(pc){
+    if(mv.layers.indexOf(pc.p[mv.axis])<0)return pc;
+    return {p:rot(pc.p,mv.axis,mv.angle),
+      s:pc.s.map(function(st){return [rot(st[0],mv.axis,mv.angle),st[1]];})};
   });
 }
-function isSolved(){
-  for(var i=0;i<FACE_COLORS.length;i++){
-    var d=FACE_COLORS[i].d,color=null;
-    for(var j=0;j<G.cubies.length;j++){
-      var st=G.cubies[j].s;
-      for(var k=0;k<st.length;k++){
-        if(st[k].d[0]===d[0]&&st[k].d[1]===d[1]&&st[k].d[2]===d[2]){
-          if(color===null)color=st[k].c;
-          else if(color!==st[k].c)return false;
+function applySeq(state,seq){seq.forEach(function(mv){state=applyMove(state,mv);});return state;}
+function invSeq(seq){
+  return seq.slice().reverse().map(function(mv){
+    return {axis:mv.axis,layers:mv.layers.slice(),angle:Math.abs(mv.angle)===180?180:-mv.angle,stage:mv.stage};
+  });
+}
+function parseAlg(n,str,stage){
+  var half=n-1,spec={U:[1,half,-90],D:[1,-half,90],R:[0,half,-90],L:[0,-half,90],F:[2,half,-90],B:[2,-half,90]};
+  return str.split(/\s+/).filter(Boolean).map(function(tok){
+    var t=tok,power=1;
+    if(t.slice(-1)==="'"){power=3;t=t.slice(0,-1);}
+    else if(t.slice(-1)==='2'){power=2;t=t.slice(0,-1);}
+    if(t.length===1&&'MES'.indexOf(t)>=0){
+      var ax={M:0,E:1,S:2}[t],base={M:90,E:90,S:-90}[t];
+      return {axis:ax,layers:[0],angle:power===2?180:base*(power===1?1:-1),stage:stage};
+    }
+    var inner=false,wide=false;
+    if(t[0]==='2'){inner=true;t=t.slice(1);}
+    if(t.slice(-1)==='w'){wide=true;t=t.slice(0,-1);}
+    var sp=spec[t],step=sp[1]>0?2:-2,layers;
+    if(wide)layers=[sp[1],sp[1]-step];
+    else if(inner)layers=[sp[1]-step];
+    else layers=[sp[1]];
+    return {axis:sp[0],layers:layers,angle:power===2?180:sp[2]*(power===1?1:-1),stage:stage};
+  });
+}
+function allMoves(n){
+  var cs=coords(n),half=n-1,moves=[];
+  [0,1,2].forEach(function(axis){
+    var sets=cs.map(function(l){return [l];});
+    sets.push([half,half-2]);sets.push([-half,-half+2]);
+    sets.forEach(function(ls){
+      [90,-90,180].forEach(function(ang){moves.push({axis:axis,layers:ls,angle:ang});});
+    });
+  });
+  return moves;
+}
+function faceColors(state){
+  var d={};
+  state.forEach(function(pc){pc.s.forEach(function(st){
+    var k=st[0].join(',');(d[k]=d[k]||[]).push(st[1]);
+  });});
+  return d;
+}
+function isSolvedState(state){
+  var d=faceColors(state);
+  return Object.keys(d).every(function(k){
+    return d[k].every(function(c){return c===d[k][0];});
+  });
+}
+function simplifySeq(seq){
+  var out=[];
+  seq.forEach(function(mv){
+    var cur={axis:mv.axis,layers:mv.layers.slice(),angle:mv.angle,stage:mv.stage};
+    var merged=true;
+    while(merged&&out.length){
+      merged=false;
+      var last=out[out.length-1];
+      if(last.stage!==cur.stage||last.axis!==cur.axis)break;
+      var sameLayers=last.layers.length===cur.layers.length&&
+        last.layers.every(function(l){return cur.layers.indexOf(l)>=0;});
+      if(sameLayers){
+        var total=((last.angle+cur.angle)%360+360)%360;
+        out.pop();
+        if(total===0)return;
+        cur={axis:cur.axis,layers:cur.layers,angle:total===270?-90:total,stage:cur.stage};
+        merged=true;
+      }else if(last.angle===cur.angle&&last.layers.every(function(l){return cur.layers.indexOf(l)<0;})){
+        out.pop();
+        cur={axis:cur.axis,layers:last.layers.concat(cur.layers),angle:cur.angle,stage:cur.stage};
+        merged=true;
+      }
+    }
+    out.push(cur);
+  });
+  return out;
+}
+/* ---------- 2x2: tiga tahap tutorial ---------- */
+function solve2(state){
+  var seq=[];
+  var U_SLOTS=[[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1]];
+  var D_SLOTS=[[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
+  var SLOT_FACE={'1,1,1':'F','-1,1,1':'L','-1,1,-1':'B','1,1,-1':'R'};
+  var S1='Tahap 1 · Lapis pertama putih',S2='Tahap 2 · Posisikan sudut kuning',
+      S3='Tahap 3 · Putar sudut kuning';
+  function doAlg(str,stage){
+    var ms=parseAlg(2,str,stage);state=applySeq(state,ms);seq=seq.concat(ms);
+  }
+  function pieceAt(pos){
+    for(var i=0;i<state.length;i++)if(state[i].p.join(',')===pos.join(','))return state[i];
+    return null;
+  }
+  function colorsOf(pc){return pc.s.map(function(st){return st[1];}).sort().join('');}
+  function targetColors(pos){
+    return [(pos[1]>0?'W':'Y'),(pos[2]>0?'G':'B'),(pos[0]>0?'R':'O')].sort().join('');
+  }
+  function cornerCorrect(pos){
+    var pc=pieceAt(pos);
+    return pc.s.every(function(st){return DIR_COLOR[st[0].join(',')]===st[1];});
+  }
+  function findPiece(colors){
+    for(var i=0;i<state.length;i++)if(colorsOf(state[i])===colors)return state[i].p;
+    return null;
+  }
+  U_SLOTS.forEach(function(slot){
+    if(cornerCorrect(slot))return;
+    var colors=targetColors(slot),pos=findPiece(colors);
+    if(pos[1]===1){
+      var f=SLOT_FACE[pos.join(',')];
+      doAlg(f+" D "+f+"' D'",S1);pos=findPiece(colors);
+    }
+    var below=[slot[0],-1,slot[2]],guard=0;
+    while(findPiece(colors).join(',')!==below.join(',')&&guard++<4)doAlg('D',S1);
+    var face=SLOT_FACE[slot.join(',')],i;
+    for(i=0;i<6&&!cornerCorrect(slot);i++)doAlg(face+" D "+face+"' D'",S1);
+    if(!cornerCorrect(slot))throw new Error('2x2 tahap 1 gagal');
+  });
+  var variants={'1,-1,-1':"D R D' L' D R' D' L",'1,-1,1':"D F D' B' D F' D' B",
+    '-1,-1,1':"D L D' R' D L' D' R",'-1,-1,-1':"D B D' F' D B' D' F"};
+  function dPositioned(st){
+    var save=state;state=st;
+    for(var k=0;k<4;k++){
+      var s=applySeq(st,parseAlg(2,'D',S2).concat([]).slice(0,0));
+      var tmp=st,i;
+      for(i=0;i<k;i++)tmp=applySeq(tmp,parseAlg(2,'D',S2));
+      state=tmp;
+      var ok=D_SLOTS.every(function(p){return colorsOf(pieceAt(p))===targetColors(p);});
+      if(ok){state=save;return k;}
+    }
+    state=save;return null;
+  }
+  (function(){
+    var actions=Object.keys(variants).map(function(k){return variants[k];}).concat(['D']);
+    function dkey(st){
+      var save=state;state=st;
+      var key=D_SLOTS.map(function(p){return colorsOf(pieceAt(p));}).join('|');
+      state=save;return key;
+    }
+    var q=[{st:state,path:[]}],seen={},found=null;
+    seen[dkey(state)]=1;
+    while(q.length){
+      var node=q.shift();
+      if(dPositioned(node.st)===0){found=node.path;break;}
+      if(node.path.length>=6)continue;
+      actions.forEach(function(a){
+        var ns=applySeq(node.st,parseAlg(2,a,S2)),key=dkey(ns);
+        if(!seen[key]){seen[key]=1;q.push({st:ns,path:node.path.concat([a])});}
+      });
+    }
+    if(!found)throw new Error('2x2 tahap 2 gagal');
+    found.forEach(function(a){doAlg(a,S2);});
+  })();
+  for(var i=0;i<4;i++){
+    var guard=0;
+    function yellowDown(){
+      var pc=pieceAt([1,-1,-1]);
+      return pc.s.some(function(st){return st[0].join(',')==='0,-1,0'&&st[1]==='Y';});
+    }
+    while(!yellowDown()&&guard++<6)doAlg("R' U' R U",S3);
+    if(!yellowDown())throw new Error('2x2 tahap 3 gagal');
+    if(i<3)doAlg('D',S3);
+  }
+  guard=0;
+  while(!isSolvedState(state)&&guard++<4)doAlg('D',S3);
+  if(!isSolvedState(state))throw new Error('2x2 belum solved');
+  return seq;
+}
+/* ---------- center 4x4/5x5 ---------- */
+function centerPositions(n){
+  return solvedState(n).filter(function(pc){return pc.s.length===1;})
+    .map(function(pc){return pc.p;})
+    .sort(function(a,b){return a.join(',')<b.join(',')?-1:1;});
+}
+function faceDir(p,n){
+  var half=n-1,d=[0,0,0],i;
+  for(i=0;i<3;i++)if(Math.abs(p[i])===half)d[i]=p[i]>0?1:-1;
+  return d;
+}
+function centerType(p,n){
+  var half=n-1;
+  return p.filter(function(v){return Math.abs(v)!==half&&v!==0;}).length;
+}
+function CenterSys(n){
+  this.n=n;this.pos=centerPositions(n);
+  this.idx={};var self=this;
+  this.pos.forEach(function(p,i){self.idx[p.join(',')]=i;});
+  var seenPerm={},moves=[];
+  allMoves(n).forEach(function(mv){
+    var dest=self.pos.map(function(p){
+      var q=mv.layers.indexOf(p[mv.axis])>=0?rot(p,mv.axis,mv.angle):p;
+      return self.idx[q.join(',')];
+    });
+    var key=dest.join(',');
+    if(seenPerm[key])return;
+    seenPerm[key]=1;moves.push({mv:mv,dest:dest});
+  });
+  this.setupMoves=moves;
+  this.faceKeys=this.pos.map(function(p){return faceDir(p,n).join(',');});
+}
+CenterSys.prototype.colors=function(state){
+  var d={};
+  state.forEach(function(pc){if(pc.s.length===1)d[pc.p.join(',')]=pc.s[0][1];});
+  return this.pos.map(function(p){return d[p.join(',')];});
+};
+CenterSys.prototype.solveFixed=function(state,stage){
+  if(this.n!==5)return {seq:[],state:state};
+  var self=this;
+  var fixed=this.pos.map(function(p,i){return i;})
+    .filter(function(i){return centerType(self.pos[i],5)===0;});
+  var goal=fixed.map(function(i){return DIR_COLOR[faceDir(self.pos[i],5).join(',')];}).join('');
+  function cols(st){
+    var c=self.colors(st);
+    return fixed.map(function(i){return c[i];}).join('');
+  }
+  if(cols(state)===goal)return {seq:[],state:state};
+  var moves=[];
+  [[0,90],[1,90],[2,-90]].forEach(function(ab){
+    [ab[1],-ab[1],180].forEach(function(ang){
+      moves.push({axis:ab[0],layers:[0],angle:ang,stage:stage});
+    });
+  });
+  var q=[{st:state,path:[]}],seen={};seen[cols(state)]=1;
+  while(q.length){
+    var node=q.shift(),found=null;
+    moves.forEach(function(mv){
+      if(found)return;
+      var ns=applyMove(node.st,mv),key=cols(ns);
+      if(seen[key])return;
+      seen[key]=1;
+      var path=node.path.concat([mv]);
+      if(key===goal)found={seq:path,state:ns};
+      else q.push({st:ns,path:path});
+    });
+    if(found)return found;
+  }
+  throw new Error('center tengah 5x5 gagal');
+};
+CenterSys.prototype.barInsertion=function(colors,face,done,stage){
+  var n=this.n,goal=DIR_COLOR[face.join(',')],self=this;
+  var wrong={};
+  this.pos.forEach(function(p,i){
+    if(faceDir(p,n).join(',')===face.join(',')&&colors[i]!==goal)wrong[i]=1;
+  });
+  if(!Object.keys(wrong).length)return null;
+  var unfinished={};
+  Object.keys(DIR_COLOR).forEach(function(k){
+    if(!done[k])unfinished[k]=1;
+  });
+  var A=parseAlg(n,"Rw U2 Rw'",stage);
+  var cur=this.pos.slice();
+  A.forEach(function(mv){
+    cur=cur.map(function(p){
+      return mv.layers.indexOf(p[mv.axis])>=0?rot(p,mv.axis,mv.angle):p;
+    });
+  });
+  var pairs=[],seenPair={};
+  this.pos.forEach(function(p,i){
+    var j=self.idx[cur[i].join(',')];
+    if(j!==i&&!seenPair[i]){pairs.push([i,j]);seenPair[i]=1;seenPair[j]=1;}
+  });
+  function evalGoal(images){
+    var fixed=0,ok=true;
+    [[images[0],images[1]],[images[2],images[3]]].forEach(function(pair){
+      var a=pair[0],b=pair[1],isFix=false;
+      [[a,b],[b,a]].forEach(function(ts){
+        if(wrong[ts[0]]&&colors[ts[1]]===goal&&
+           faceDir(self.pos[ts[1]],n).join(',')!==face.join(','))isFix=true;
+      });
+      if(isFix){fixed++;return;}
+      var fa=faceDir(self.pos[a],n).join(','),fb=faceDir(self.pos[b],n).join(',');
+      if(colors[a]===colors[b])return;
+      if(unfinished[fa]&&unfinished[fb]&&fa!==face.join(',')&&fb!==face.join(','))return;
+      if(fa===face.join(',')&&wrong[a]&&unfinished[fb])return;
+      if(fb===face.join(',')&&wrong[b]&&unfinished[fa])return;
+      ok=false;
+    });
+    return ok?fixed:0;
+  }
+  var start=pairs[0].concat(pairs[1]);
+  var q=[{cur:start,path:[],last:-1}],seen={};seen[((start[0]*64+start[1])*64+start[2])*64+start[3]]=1;
+  var best=null,qi=0;
+  while(qi<q.length){
+    var node=q[qi++];
+    if(best&&2*node.path.length+3>=best.total&&node.path.length>=2){
+      /* tetap lanjut sedikit untuk peluang fix 2 */
+      if(2*node.path.length+3>best.total+6)continue;
+    }
+    var fixed=evalGoal(node.cur);
+    if(fixed){
+      var total=2*node.path.length+3,score=total/fixed;
+      if(!best||score<best.score)best={score:score,setup:node.path,total:total};
+      if(fixed===2&&node.path.length<=2)break;
+      continue;
+    }
+    if(node.path.length>=3)continue;
+    this.setupMoves.forEach(function(sm){
+      if(sm.mv.axis===node.last)return;
+      var ns=node.cur.map(function(i){return sm.dest[i];});
+      var key=((ns[0]*64+ns[1])*64+ns[2])*64+ns[3];
+      if(seen[key])return;
+      seen[key]=1;
+      q.push({cur:ns,path:node.path.concat([sm.mv]),last:sm.mv.axis});
+    });
+  }
+  if(!best)return null;
+  var setupSt=best.setup.map(function(mv){
+    return {axis:mv.axis,layers:mv.layers,angle:mv.angle,stage:stage};
+  });
+  return invSeq(setupSt).concat(A).concat(setupSt);
+};
+CenterSys.prototype.cycleInsertion=function(colors,face,done,stage){
+  var n=this.n,goal=DIR_COLOR[face.join(',')],self=this;
+  var wrong={};
+  this.pos.forEach(function(p,i){
+    if(faceDir(p,n).join(',')===face.join(',')&&colors[i]!==goal&&centerType(p,n)!==0)wrong[i]=1;
+  });
+  if(!Object.keys(wrong).length)return null;
+  var unfinished={};
+  Object.keys(DIR_COLOR).forEach(function(k){if(!done[k])unfinished[k]=1;});
+  var algs={2:"Rw U Rw' 2U Rw U' Rw' 2U'",1:"Rw U Rw' E Rw U' Rw' E'"};
+  var best=null;
+  [1,2].forEach(function(typ){
+    if(!Object.keys(wrong).some(function(i){return centerType(self.pos[i],n)===typ;}))return;
+    var alg=parseAlg(n,algs[typ],stage);
+    var cur=self.pos.slice();
+    alg.forEach(function(mv){
+      cur=cur.map(function(p){
+        return mv.layers.indexOf(p[mv.axis])>=0?rot(p,mv.axis,mv.angle):p;
+      });
+    });
+    var destMap={};
+    self.pos.forEach(function(p,i){destMap[i]=self.idx[cur[i].join(',')];});
+    var startIdx=Object.keys(destMap).map(Number).filter(function(i){return destMap[i]!==i;})[0];
+    var cycle=[startIdx];
+    while(destMap[cycle[cycle.length-1]]!==cycle[0])cycle.push(destMap[cycle[cycle.length-1]]);
+    function goalTest(images){
+      var variants=[[1,images],[2,images.slice().reverse()]];
+      for(var v=0;v<variants.length;v++){
+        var power=variants[v][0],seqv=variants[v][1];
+        for(var k=0;k<3;k++){
+          var t=seqv[(k+1)%3];
+          if(!wrong[t]||centerType(self.pos[t],n)!==typ)continue;
+          var s=seqv[k],b=seqv[(k+2)%3];
+          if(colors[s]!==goal)continue;
+          if(faceDir(self.pos[s],n).join(',')===face.join(','))continue;
+          var bf=faceDir(self.pos[b],n).join(',');
+          if((unfinished[bf]&&bf!==face.join(','))||
+             (bf===face.join(',')&&colors[b]!==goal)||
+             colors[t]===DIR_COLOR[bf])return power;
         }
       }
+      return null;
     }
-  }
-  return true;
-}
-function shade(hex,f){
-  var r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
-  return 'rgb('+Math.round(r*f)+','+Math.round(g*f)+','+Math.round(b*f)+')';
-}
-function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
-function view(v){return rotVec(rotVec(v,'y',G.yaw),'x',G.pitch);}
-function render(){
-  var S=G.cssSize;
-  if(!S)return;
-  ctx.clearRect(0,0,S,S);
-  var scale=S*0.565/G.n,cx=S/2,cy=S/2;
-  var faces=[];
-  G.cubies.forEach(function(cu){
-    var pos=cu.p,turning=false;
-    if(G.anim&&Math.abs(pos[AXIS_IDX[G.anim.axis]]-G.anim.layer)<0.01)turning=true;
-    function xf(v,isDir){
-      var r=v;
-      if(turning)r=rotVec(r,G.anim.axis,G.anim.rad);
-      return r;
-    }
-    var p=xf(pos);
-    var items=[];
-    FACE_COLORS.forEach(function(f){items.push({d:f.d,c:'#191512',sticker:false});});
-    cu.s.forEach(function(st){items.push({d:st.d,c:st.c,sticker:true,origDir:st.d});});
-    items.forEach(function(it){
-      var d=xf(it.d,true);
-      var nd=view(d);
-      if(nd[2]<=0.03)return;
-      var h=it.sticker?0.435:0.5,off=it.sticker?0.505:0.5;
-      var center=[p[0]+d[0]*off,p[1]+d[1]*off,p[2]+d[2]*off];
-      var u=Math.abs(d[0])<0.5?[1,0,0]:[0,1,0];
-      var v=cross(d,u);
-      var pts=[],depth=0;
-      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(sg){
-        var corner=[center[0]+(u[0]*sg[0]+v[0]*sg[1])*h,
-                    center[1]+(u[1]*sg[0]+v[1]*sg[1])*h,
-                    center[2]+(u[2]*sg[0]+v[2]*sg[1])*h];
-        var w=view(corner);
-        var f=16/(16-w[2]);
-        pts.push([cx+w[0]*f*scale,cy-w[1]*f*scale]);
-        depth+=w[2]/4;
-      });
-      faces.push({pts:pts,depth:depth+(it.sticker?0.02:0),c:it.c,sticker:it.sticker,
-                  nz:nd[2],cubie:cu,dir:it.origDir||null});
-    });
-  });
-  faces.sort(function(a,b){return a.depth-b.depth;});
-  G.hitPolys=[];
-  faces.forEach(function(f){
-    ctx.beginPath();
-    if(f.sticker){
-      var e=Math.hypot(f.pts[1][0]-f.pts[0][0],f.pts[1][1]-f.pts[0][1]);
-      var r=Math.min(e*0.18,10);
-      for(var i=0;i<4;i++){
-        var cur=f.pts[i],prev=f.pts[(i+3)%4],next=f.pts[(i+1)%4];
-        var d1=Math.hypot(cur[0]-prev[0],cur[1]-prev[1])||1;
-        var d2=Math.hypot(next[0]-cur[0],next[1]-cur[1])||1;
-        var p1=[cur[0]+(prev[0]-cur[0])/d1*r,cur[1]+(prev[1]-cur[1])/d1*r];
-        var p2=[cur[0]+(next[0]-cur[0])/d2*r,cur[1]+(next[1]-cur[1])/d2*r];
-        if(i===0)ctx.moveTo(p1[0],p1[1]);else ctx.lineTo(p1[0],p1[1]);
-        ctx.quadraticCurveTo(cur[0],cur[1],p2[0],p2[1]);
+    var q=[{cur:cycle,path:[],last:-1}],seen={};seen[(cycle[0]*64+cycle[1])*64+cycle[2]]=1;
+    var qi=0;
+    while(qi<q.length){
+      if(best&&best.total<=14)break;
+      var node=q[qi++];
+      if(best&&2*node.path.length+8>=best.total)continue;
+      var power=goalTest(node.cur);
+      if(power){
+        var total=2*node.path.length+8*power;
+        if(!best||total<best.total)best={total:total,setup:node.path,power:power,alg:alg};
+        continue;
       }
-      ctx.closePath();
-      ctx.fillStyle=shade(f.c,0.8+0.2*f.nz);
-    }else{
-      ctx.moveTo(f.pts[0][0],f.pts[0][1]);
-      for(var i2=1;i2<4;i2++)ctx.lineTo(f.pts[i2][0],f.pts[i2][1]);
-      ctx.closePath();
-      ctx.fillStyle=shade(f.c,0.75+0.45*f.nz);
+      if(node.path.length>=6)continue;
+      self.setupMoves.forEach(function(sm){
+        if(sm.mv.axis===node.last)return;
+        var ns=node.cur.map(function(i){return sm.dest[i];});
+        var key=(ns[0]*64+ns[1])*64+ns[2];
+        if(seen[key])return;
+        seen[key]=1;
+        q.push({cur:ns,path:node.path.concat([sm.mv]),last:sm.mv.axis});
+      });
     }
-    ctx.fill();
-    if(f.sticker)G.hitPolys.push(f);
   });
-}
-function fitCanvas(){
-  var wrap=canvas.parentElement;
-  var w=wrap?wrap.clientWidth-16:0;
-  if(w<50)return;
-  var size=Math.min(w,520);
-  G.cssSize=size;
-  var dpr=Math.min(window.devicePixelRatio||1,2);
-  canvas.style.width=size+'px';
-  canvas.style.height=size+'px';
-  canvas.width=Math.round(size*dpr);
-  canvas.height=Math.round(size*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  render();
-}
-function fmtTime(ms){
-  var t=Math.floor(ms/1000),s=t%60,m=Math.floor(t/60)%60,h=Math.floor(t/3600);
-  function p(v){return (v<10?'0':'')+v;}
-  return (h>0?h+':'+p(m):p(m))+':'+p(s);
-}
-function updateStats(){
-  movesEl.textContent=G.moves;
-  timeEl.textContent=fmtTime(G.elapsed+(G.timerRunning?Date.now()-G.timerStart:0));
-  undoBtn.disabled=G.undoStack.length===0||G.scrambling||G.solving;
-  solveBtn.disabled=!G.scrambled||G.scrambling||G.solving||G.busy||G.solved||(G.n!==3&&G.history.length===0);
-}
-setInterval(function(){if(G.timerRunning)updateStats();},200);
-function setStatus(t){statusEl.textContent=t;}
-function startTimer(){
-  if(!G.scrambled||G.timerRunning)return;
-  G.timerRunning=true;G.timerStart=Date.now();
-}
-function stopTimer(){
-  if(G.timerRunning){G.elapsed+=Date.now()-G.timerStart;G.timerRunning=false;}
-}
-function afterPlayerMove(){
-  updateStats();
-  if(G.scrambled&&G.moves>0&&isSolved()){
-    stopTimer();G.solved=true;
-    winEl.textContent='Selesai! '+fmtTime(G.elapsed)+' · '+G.moves+' gerakan';
-    winEl.hidden=false;
-    setStatus('Kubus '+G.n+'×'+G.n+' selesai. Ketuk Acak untuk main lagi.');
-  }else{
-    if(G.solved){G.solved=false;winEl.hidden=true;}
-    if(G.scrambled)setStatus('Bermain… selesaikan kubusnya!');
-  }
-  updateStats();
-}
-function animateMove(axis,layer,fromDeg,toDeg,dur,done){
-  var gen=G.gen,start=null;
-  G.anim={axis:axis,layer:layer,rad:fromDeg*Math.PI/180};
-  function step(ts){
-    if(gen!==G.gen)return;
-    if(start===null)start=ts;
-    var t=dur<=0?1:Math.min((ts-start)/dur,1);
-    var e=1-Math.pow(1-t,3);
-    var deg=fromDeg+(toDeg-fromDeg)*e;
-    G.anim={axis:axis,layer:layer,rad:deg*Math.PI/180};
-    render();
-    if(t<1){requestAnimationFrame(step);return;}
-    G.anim=null;
-    if(toDeg!==0)commitMove(axis,layer,toDeg);
-    render();
-    if(done)done();
-  }
-  requestAnimationFrame(step);
-}
-function processQueue(){
-  if(G.busy)return;
-  var item=G.queue.shift();
-  if(!item)return;
-  G.busy=true;
-  animateMove(item.axis,item.layer,item.from||0,item.angle,item.dur,function(){
-    G.busy=false;
-    if(item.onDone)item.onDone();
-    processQueue();
+  if(!best)throw new Error('sisipan center gagal');
+  var setupSt=best.setup.map(function(mv){
+    return {axis:mv.axis,layers:mv.layers,angle:mv.angle,stage:stage};
   });
-}
-function enqueue(item){G.queue.push(item);processQueue();}
-function playerMove(axis,layer,angle,fromDeg,isUndo){
-  startTimer();
-  enqueue({axis:axis,layer:layer,angle:angle,from:fromDeg||0,
-    dur:Math.max(70,170/G.speed),
-    onDone:function(){
-      if(isUndo){G.moves=Math.max(0,G.moves-1);G.history.pop();}
-      else{G.moves++;G.undoStack.push({axis:axis,layer:layer,angle:angle});
-        G.history.push({axis:axis,layer:layer,angle:angle,source:'player'});}
-      afterPlayerMove();
-    }});
-  updateStats();
-}
-function resetGame(status){
-  G.gen++;G.queue=[];G.busy=false;G.anim=null;G.scrambling=false;
-  G.solving=false;G.solvePlaying=false;G.solveGen++;G.solveSteps=[];G.solveIdx=0;
-  if(solvePanel)solvePanel.hidden=true;
-  buildCube(G.n);
-  G.moves=0;G.undoStack=[];G.history=[];G.scrambled=false;G.solved=false;
-  G.timerRunning=false;G.elapsed=0;
-  winEl.hidden=true;
-  setStatus(status||'Siap — ketuk Acak untuk mulai.');
-  updateStats();render();
-}
-function scramble(){
-  if(G.scrambling)return;
-  resetGame('Mengacak…');
-  G.scrambling=true;G.scrambled=true;updateStats();
-  var counts={2:12,3:20,4:32,5:42};
-  var count=counts[G.n],cs=coords(G.n),half=(G.n-1)/2;
-  var layers=G.n<=3?[-half,half]:cs;
-  var axes=['x','y','z'],prev=null,made=0;
-  function addMoves(k,last){
-    for(var i=0;i<k;i++){
-      var axis,layer,tries=0;
-      do{
-        axis=axes[Math.floor(Math.random()*3)];
-        layer=layers[Math.floor(Math.random()*layers.length)];
-        tries++;
-      }while(prev&&prev.axis===axis&&prev.layer===layer&&tries<10);
-      var angle=Math.random()<0.5?90:-90;
-      prev={axis:axis,layer:layer};
-      (function(isLast,mv){
-        enqueue({axis:mv.axis,layer:mv.layer,angle:mv.angle,
-          dur:Math.max(24,650/count/G.speed),
-          onDone:function(){
-            G.history.push({axis:mv.axis,layer:mv.layer,angle:mv.angle,source:'scramble'});
-            if(!isLast)return;
-            if(isSolved()){addMoves(6,true);return;}
-            G.scrambling=false;
-            setStatus('Sudah diacak — selamat bermain, atau ketuk Selesaikan step by step.');
-            updateStats();
-          }});
-      })(last&&i===k-1,{axis:axis,layer:layer,angle:angle});
-      made++;
+  var full=invSeq(setupSt);
+  for(var i=0;i<best.power;i++)full=full.concat(best.alg);
+  return full.concat(setupSt);
+};
+function solveCenters(n,state,stage){
+  var cs=new CenterSys(n),seq=[];
+  var fixed=cs.solveFixed(state,stage);
+  seq=seq.concat(fixed.seq);state=fixed.state;
+  var done={};
+  [[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,0,0]].forEach(function(face){
+    var guard=0;
+    while(guard++<40){
+      var colors=cs.colors(state);
+      var complete=cs.pos.every(function(p,i){
+        return faceDir(p,n).join(',')!==face.join(',')||colors[i]===DIR_COLOR[face.join(',')];
+      });
+      if(complete)break;
+      var ins=n===4?(cs.barInsertion(colors,face,done,stage)||
+                     cs.cycleInsertion(colors,face,done,stage))
+                   :cs.cycleInsertion(colors,face,done,stage);
+      if(!ins)break;
+      state=applySeq(state,ins);seq=seq.concat(ins);
     }
-  }
-  addMoves(count,true);
-}
-/* ---- sentuh / mouse: geser stiker = putar sisi, geser latar = putar pandangan ---- */
-function pointInPoly(x,y,pts){
-  var inside=false;
-  for(var i=0,j=pts.length-1;i<pts.length;j=i++){
-    var xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[j][1];
-    if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;
-  }
-  return inside;
-}
-function hitTest(x,y){
-  for(var i=G.hitPolys.length-1;i>=0;i--){
-    var f=G.hitPolys[i];
-    if(pointInPoly(x,y,f.pts))return f;
-  }
-  return null;
-}
-var drag=null;
-function canvasPos(e){
-  var r=canvas.getBoundingClientRect();
-  return [e.clientX-r.left,e.clientY-r.top];
-}
-canvas.addEventListener('pointerdown',function(e){
-  if(drag)return;
-  var p=canvasPos(e);
-  var hit=(G.busy||G.scrambling||G.solving)?null:hitTest(p[0],p[1]);
-  drag={id:e.pointerId,x0:p[0],y0:p[1],lx:p[0],ly:p[1],
-        mode:hit?'pending':'orbit',hit:hit,axis:null,layer:0,vel:null,angle:0};
-  try{canvas.setPointerCapture(e.pointerId);}catch(_){}
-  e.preventDefault();
-});
-canvas.addEventListener('pointermove',function(e){
-  if(!drag||e.pointerId!==drag.id)return;
-  var p=canvasPos(e);
-  var dx=p[0]-drag.lx,dy=p[1]-drag.ly;
-  drag.lx=p[0];drag.ly=p[1];
-  if(drag.mode==='orbit'){
-    G.yaw+=dx*0.011;
-    G.pitch=Math.max(-1.35,Math.min(1.35,G.pitch+dy*0.011));
-    render();
-    return;
-  }
-  var tx=p[0]-drag.x0,ty=p[1]-drag.y0;
-  if(drag.mode==='pending'){
-    if(Math.hypot(tx,ty)<12)return;
-    var normal=drag.hit.dir;
-    var pos=drag.hit.cubie.p;
-    var faceCenter=[pos[0]+normal[0]*0.5,pos[1]+normal[1]*0.5,pos[2]+normal[2]*0.5];
-    var best=null;
-    ['x','y','z'].forEach(function(axis){
-      if(normal[AXIS_IDX[axis]]!==0)return;
-      var a=[0,0,0];a[AXIS_IDX[axis]]=1;
-      var vel=cross(a,faceCenter);
-      var sv=view(vel);
-      var sx=sv[0],sy=-sv[1];
-      var len=Math.hypot(sx,sy)||1;
-      sx/=len;sy/=len;
-      var dot=Math.abs(sx*tx+sy*ty);
-      if(!best||dot>best.dot)best={axis:axis,layer:pos[AXIS_IDX[axis]],vel:[sx,sy],dot:dot};
-    });
-    if(!best)return;
-    drag.axis=best.axis;drag.layer=best.layer;drag.vel=best.vel;
-    drag.mode='turn';
-  }
-  if(drag.mode==='turn'){
-    var ang=(tx*drag.vel[0]+ty*drag.vel[1])*1.35;
-    drag.angle=Math.max(-115,Math.min(115,ang));
-    G.anim={axis:drag.axis,layer:drag.layer,rad:drag.angle*Math.PI/180};
-    render();
-  }
-});
-function endDrag(e){
-  if(!drag||e.pointerId!==drag.id)return;
-  var d=drag;drag=null;
-  if(d.mode!=='turn')return;
-  G.anim=null;
-  if(Math.abs(d.angle)>=28){
-    playerMove(d.axis,d.layer,d.angle>0?90:-90,d.angle,false);
-  }else{
-    enqueue({axis:d.axis,layer:d.layer,angle:0,from:d.angle,dur:110});
-  }
-}
-canvas.addEventListener('pointerup',endDrag);
-canvas.addEventListener('pointercancel',endDrag);
-/* ---- tombol ---- */
-document.querySelectorAll('.size-seg button').forEach(function(btn){
-  btn.addEventListener('click',function(){
-    document.querySelectorAll('.size-seg button').forEach(function(b){
-      b.setAttribute('aria-pressed',b===btn?'true':'false');
-    });
-    G.n=parseInt(btn.getAttribute('data-size'),10);
-    resetGame('Kubus '+G.n+'×'+G.n+' siap — ketuk Acak untuk mulai.');
+    done[face.join(',')]=1;
   });
-});
-document.getElementById('btnScramble').addEventListener('click',scramble);
-document.getElementById('btnReset').addEventListener('click',function(){resetGame();});
-undoBtn.addEventListener('click',function(){
-  if(G.scrambling||G.solving||G.undoStack.length===0)return;
-  var m=G.undoStack.pop();
-  playerMove(m.axis,m.layer,-m.angle,0,true);
-});
-/* ---- solver 3x3 sungguhan (Kociemba dua fase, tabel diturunkan dari geometri kubus) ---- */
+  var colors=cs.colors(state);
+  var ok=cs.pos.every(function(p,i){return colors[i]===DIR_COLOR[faceDir(p,n).join(',')];});
+  if(!ok)throw new Error('center belum jadi');
+  return {seq:seq,state:state};
+}
+/* ---------- pairing edge 4x4/5x5 ---------- */
+function EdgeSys(n){
+  this.n=n;var half=n-1,self=this;
+  this.pos=solvedState(n).filter(function(pc){return pc.s.length===2;})
+    .map(function(pc){return pc.p;})
+    .sort(function(a,b){return a.join(',')<b.join(',')?-1:1;});
+  this.idx={};
+  this.pos.forEach(function(p,i){self.idx[p.join(',')]=i;});
+  this.dirs=this.pos.map(function(p){
+    var ds=[];
+    for(var i=0;i<3;i++)if(Math.abs(p[i])===half){
+      var d=[0,0,0];d[i]=p[i]>0?1:-1;ds.push(d);
+    }
+    return ds;
+  });
+  var slots={};
+  this.pos.forEach(function(p,i){
+    var key=p.map(function(v){return Math.abs(v)===half?v:0;}).join(',');
+    (slots[key]=slots[key]||[]).push(i);
+  });
+  this.slots=Object.keys(slots).map(function(k){return slots[k];});
+  this.moves=[];
+  'UDRLFB'.split('').forEach(function(name){
+    [1,2,3].forEach(function(power){
+      self.moves.push(parseAlg(n,name+(power===1?'':power===2?'2':"'"),null)[0]);
+    });
+  });
+  this.perms=this.moves.map(function(mv){return self.transition([mv]);});
+}
+EdgeSys.prototype.transition=function(seq){
+  var self=this;
+  return this.pos.map(function(p,i){
+    var pos=p,ds=self.dirs[i].slice();
+    seq.forEach(function(mv){
+      if(mv.layers.indexOf(pos[mv.axis])>=0){
+        pos=rot(pos,mv.axis,mv.angle);
+        ds=ds.map(function(d){return rot(d,mv.axis,mv.angle);});
+      }
+    });
+    var j=self.idx[pos.join(',')];
+    var flip=ds[0].join(',')===self.dirs[j][0].join(',')?0:1;
+    return [j,flip];
+  });
+};
+EdgeSys.prototype.encode=function(state){
+  var d={};
+  state.forEach(function(pc){
+    if(pc.s.length!==2)return;
+    var m={};
+    pc.s.forEach(function(st){m[st[0].join(',')]=st[1];});
+    d[pc.p.join(',')]=m;
+  });
+  var self=this;
+  return this.pos.map(function(p,i){
+    return self.dirs[i].map(function(dir){return d[p.join(',')][dir.join(',')];}).join('');
+  });
+};
+EdgeSys.prototype.applyPerm=function(enc,perm){
+  var out=new Array(enc.length);
+  perm.forEach(function(df,i){
+    out[df[0]]=df[1]?enc[i][1]+enc[i][0]:enc[i];
+  });
+  return out;
+};
+EdgeSys.prototype.score=function(enc){
+  var paired=0,good=0,self=this;
+  this.slots.forEach(function(slot){
+    if(slot.every(function(i){return enc[i]===enc[slot[0]];}))paired++;
+    if(self.n===5){
+      var midge=slot.filter(function(i){return self.pos[i].indexOf(0)>=0;})[0];
+      good+=slot.filter(function(i){return i!==midge&&enc[i]===enc[midge];}).length;
+    }else if(enc[slot[0]]===enc[slot[1]])good++;
+  });
+  return [paired,good];
+};
+function solveEdges(n,state,stage){
+  var es=new EdgeSys(n);
+  var macroDefs=[['P',"Uw' R U R' F R' F' R Uw"],['flip',"R U R' F R' F' R"],
+                 ['Pdw',"Dw' R U R' F R' F' R Dw"]];
+  if(n===5)macroDefs.push(['parity',"2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2"]);
+  var macros=macroDefs.map(function(md){
+    var alg=parseAlg(n,md[1],stage);
+    return {name:md[0],alg:alg,perm:es.transition(alg)};
+  });
+  function wingInsertion(){
+    var W=parseAlg(n,"Uw' R U R' F R' F' R Uw Dw Uw' R' F R F' R U' R' Uw Dw'",stage);
+    var wperm=es.transition(W);
+    var cycle=[],startIdx=-1,i;
+    for(i=0;i<wperm.length;i++)if(wperm[i][0]!==i){startIdx=i;break;}
+    var cur=startIdx;
+    do{cycle.push(cur);cur=wperm[cur][0];}while(cur!==startIdx);
+    if(cycle.length!==3)return null;
+    var fw=cycle.map(function(idx){return wperm[idx][1];});
+    var complete={},desired={};
+    es.slots.forEach(function(slot){
+      var isComplete=slot.every(function(idx){return enc[idx]===enc[slot[0]];});
+      slot.forEach(function(idx){complete[idx]=isComplete;});
+      var ref;
+      if(n===5)ref=slot.filter(function(idx){return es.pos[idx].indexOf(0)>=0;})[0];
+      else ref=slot[0];
+      slot.forEach(function(idx){desired[idx]=enc[ref];});
+    });
+    function goalTest(images){
+      for(var power=1;power<=2;power++){
+        var map={};
+        for(var k=0;k<3;k++){
+          var from=images[k][0],to=images[(k+1)%3][0];
+          var flip=images[k][1]^fw[k]^images[(k+1)%3][1];
+          map[from]=[to,flip];
+        }
+        if(power===2){
+          var map2={};
+          Object.keys(map).forEach(function(from){
+            var mid=map[from];
+            map2[from]=[map[mid[0]][0],mid[1]^map[mid[0]][1]];
+          });
+          map=map2;
+        }
+        var positions=images.map(function(im){return im[0];});
+        if(positions.some(function(p){return complete[p];}))continue;
+        for(var a=0;a<3;a++){
+          var s=positions[a],t=map[s][0];
+          if(complete[t]||enc[t]===desired[t])continue;
+          var wantFlip=enc[s]===desired[t]?0:(enc[s]===desired[t][1]+desired[t][0]?1:-1);
+          if(wantFlip<0)continue;
+          if(map[s][1]!==wantFlip)continue;
+          if(s===t)continue;
+          return power;
+        }
+      }
+      return null;
+    }
+    var start=cycle.map(function(idx){return [idx,0];});
+    var q=[{cur:start,path:[],last:-1}],seen={};
+    seen[start.map(function(x){return x.join(':');}).join('|')]=1;
+    var qi=0;
+    while(qi<q.length){
+      var node=q[qi++];
+      var power=goalTest(node.cur);
+      if(power){
+        var setup=node.path.map(function(mv){
+          return {axis:mv.axis,layers:mv.layers,angle:mv.angle,stage:stage};
+        });
+        var full=invSeq(setup);
+        for(var i2=0;i2<power;i2++)full=full.concat(W);
+        return full.concat(setup);
+      }
+      if(node.path.length>=6)continue;
+      es.moves.forEach(function(mv,mi){
+        if(Math.floor(mi/3)===node.last)return;
+        var perm=es.perms[mi];
+        var ns=node.cur.map(function(im){
+          var df=perm[im[0]];
+          return [df[0],im[1]^df[1]];
+        });
+        var key=ns.map(function(x){return x.join(':');}).join('|');
+        if(seen[key])return;
+        seen[key]=1;
+        q.push({cur:ns,path:node.path.concat([mv]),last:Math.floor(mi/3)});
+      });
+    }
+    return null;
+  }
+  var enc=es.encode(state),seq=[],visited={},early=true,stall=0,lastScore=es.score(enc);
+  visited[enc.join('|')]=1;
+  for(var step=0;step<80;step++){
+    if(es.score(enc)[0]===12)break;
+    if(stall>=6){
+      var ins=wingInsertion();
+      if(ins){
+        state=applySeq(state,ins);seq=seq.concat(ins);
+        enc=es.encode(state);visited={};visited[enc.join('|')]=1;
+        stall=0;lastScore=es.score(enc);
+        continue;
+      }
+      if(early){early=false;visited={};visited[enc.join('|')]=1;stall=0;}
+    }
+    var best=null,baseScore=es.score(enc);
+    var q=[{cur:enc,path:[],last:-1}],seen={};seen[enc.join('|')]=1;
+    var qi=0,levelEnd=1,level=0;
+    while(qi<q.length){
+      if(qi>=levelEnd){
+        level++;levelEnd=q.length;
+        if(early&&best&&(best.paired>baseScore[0]||best.good>=baseScore[1]+2))break;
+      }
+      var node=q[qi++];
+      macros.forEach(function(mac){
+        if(mac.name==='parity'&&node.path.length>1)return;
+        var enc2=es.applyPerm(node.cur,mac.perm);
+        if(visited[enc2.join('|')])return;
+        var sc=es.score(enc2);
+        var cand={paired:sc[0],good:sc[1],depth:node.path.length,
+                  setup:node.path,enc:enc2,mac:mac};
+        if(!best||cand.paired>best.paired||
+           (cand.paired===best.paired&&cand.good>best.good)||
+           (cand.paired===best.paired&&cand.good===best.good&&cand.depth<best.depth))best=cand;
+      });
+      if(node.path.length>=3)continue;
+      es.moves.forEach(function(mv,mi){
+        if(Math.floor(mi/3)===node.last)return;
+        var ns=es.applyPerm(node.cur,es.perms[mi]);
+        var key=ns.join('|');
+        if(seen[key])return;
+        seen[key]=1;
+        q.push({cur:ns,path:node.path.concat([mv]),last:Math.floor(mi/3)});
+      });
+    }
+    if(!best)throw new Error('pairing edge gagal');
+    var full=best.setup.map(function(mv){
+      return {axis:mv.axis,layers:mv.layers,angle:mv.angle,stage:stage};
+    }).concat(best.mac.alg);
+    state=applySeq(state,full);seq=seq.concat(full);
+    enc=es.encode(state);
+    visited[enc.join('|')]=1;
+    var scNow=es.score(enc);
+    if(scNow[0]>lastScore[0]||scNow[1]>lastScore[1])stall=0;else stall++;
+    lastScore=scNow;
+  }
+  if(es.score(enc)[0]!==12)throw new Error('edge belum terpasang semua');
+  return {seq:seq,state:state};
+}
+/* ---------- reduksi ke 3x3 + parity ---------- */
+function reducedCubies(n,state){
+  var half=n-1,cubies=[];
+  state.forEach(function(pc){
+    if(pc.s.length===3){
+      cubies.push({p:pc.p.map(function(v){return v>0?1:-1;}),
+        s:pc.s.map(function(st){return {d:st[0],c:COLOR_HEX[st[1]]};})});
+    }
+  });
+  var es=new EdgeSys(n),enc=es.encode(state);
+  es.slots.forEach(function(slot){
+    var key=es.pos[slot[0]].map(function(v){return Math.abs(v)===half?(v>0?1:-1):0;});
+    var dirs=es.dirs[slot[0]];
+    cubies.push({p:key,s:dirs.map(function(d,i){
+      return {d:d,c:COLOR_HEX[enc[slot[0]][i]]};
+    })});
+  });
+  Object.keys(DIR_COLOR).forEach(function(k){
+    var d=k.split(',').map(Number);
+    cubies.push({p:d.slice(),s:[{d:d,c:COLOR_HEX[DIR_COLOR[k]]}]});
+  });
+  return cubies;
+}
+function parityInfo(cubies){
+  var CORNER_POS=[[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
+  var EDGE_POS=[[1,1,0],[0,1,1],[-1,1,0],[0,1,-1],[1,-1,0],[0,-1,1],[-1,-1,0],[0,-1,-1],[1,0,1],[-1,0,1],[-1,0,-1],[1,0,-1]];
+  function homeOf(pc){
+    var home=[0,0,0];
+    pc.s.forEach(function(st){
+      var letter=HEX_COLOR[st.c];
+      Object.keys(DIR_COLOR).forEach(function(k){
+        if(DIR_COLOR[k]!==letter)return;
+        var d=k.split(',').map(Number);
+        for(var i=0;i<3;i++)if(d[i]!==0)home[i]=d[i];
+      });
+    });
+    return home;
+  }
+  function permParity(positions){
+    var perm=positions.map(function(pos){
+      var pc=cubies.filter(function(c){return c.p.join(',')===pos.join(',');})[0];
+      var home=homeOf(pc).join(',');
+      return positions.map(function(p){return p.join(',');}).indexOf(home);
+    });
+    var inv=0,i,j;
+    for(i=0;i<perm.length;i++)for(j=i+1;j<perm.length;j++)if(perm[j]<perm[i])inv++;
+    return inv%2;
+  }
+  var eo=0;
+  EDGE_POS.forEach(function(pos){
+    var pc=cubies.filter(function(c){return c.p.join(',')===pos.join(',');})[0];
+    var prim=null,primAlt=null;
+    pc.s.forEach(function(st){
+      var letter=HEX_COLOR[st.c];
+      if(letter==='W'||letter==='Y')prim=st.d;
+      if(letter==='G'||letter==='B')primAlt=st.d;
+    });
+    var pn=prim||primAlt;
+    var refAxis=pos[1]!==0?1:2;
+    var nAxis=pn[0]!==0?0:(pn[1]!==0?1:2);
+    if(nAxis!==refAxis)eo++;
+  });
+  return {eoOdd:eo%2===1,permMismatch:permParity(CORNER_POS)!==permParity(EDGE_POS)};
+}
+function solveReduction(n,state){
+  var seq=[];
+  var c=solveCenters(n,state,'Tahap 1 · Buat center');
+  seq=seq.concat(c.seq);state=c.state;
+  var e=solveEdges(n,state,'Tahap 2 · Pairing edge');
+  seq=seq.concat(e.seq);state=e.state;
+  var info=parityInfo(reducedCubies(n,state));
+  if(info.eoOdd){
+    var alg=parseAlg(n,"2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2",
+      'Parity · Rumus khusus edge terbalik');
+    state=applySeq(state,alg);seq=seq.concat(alg);
+    info=parityInfo(reducedCubies(n,state));
+  }
+  if(info.permMismatch){
+    if(n!==4)throw new Error('parity permutasi tidak terduga di 5x5');
+    var alg2=parseAlg(n,"2R2 U2 2R2 Uw2 2R2 Uw2",'Parity · Rumus khusus dua edge tertukar');
+    state=applySeq(state,alg2);seq=seq.concat(alg2);
+  }
+  var steps3=solve3(reducedCubies(n,state));
+  if(!steps3)throw new Error('tahap 3x3 gagal');
+  var half=n-1;
+  var stage3='Tahap 3 · Selesaikan seperti 3×3 (gerakan tercepat)';
+  var mapped=steps3.map(function(m){
+    return {axis:AXIS_IDX[m.axis],layers:[m.layer*half],angle:m.angle,stage:stage3};
+  });
+  state=applySeq(state,mapped);seq=seq.concat(mapped);
+  if(!isSolvedState(state))throw new Error('reduksi belum solved');
+  return seq;
+}
+function stateFromGame(n,cubies){
+  return cubies.map(function(cu){
+    return {p:cu.p.map(function(v){return Math.round(v*2);}),
+      s:cu.s.map(function(st){return [st.d.slice(),HEX_COLOR[st.c]];})};
+  });
+}
+function solveTutorial(n,cubies){
+  var state=stateFromGame(n,cubies),seq;
+  if(n===2)seq=solve2(state);
+  else if(n===4||n===5)seq=solveReduction(n,state);
+  else throw new Error('ukuran tidak didukung solver tutorial');
+  seq=simplifySeq(seq);
+  /* verifikasi akhir sebelum diperagakan */
+  if(!isSolvedState(applySeq(state,seq)))throw new Error('verifikasi solver tutorial gagal');
+  return seq.map(function(mv){
+    return {axis:'xyz'[mv.axis],
+      layers:mv.layers.map(function(l){return l/2;}),
+      angle:mv.angle,stage:mv.stage,source:'tutorial'};
+  });
+}
+
+/* ---------- 3x3 solver tercepat (Kociemba dua fase) ---------- */
 var solver3Tables=null;
-function solve3x3Steps(){
+function solve3(cubies){
   var CORNER_POS=[[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
   var EDGE_POS=[[1,1,0],[0,1,1],[-1,1,0],[0,1,-1],[1,-1,0],[0,-1,1],[-1,-1,0],[0,-1,-1],[1,0,1],[-1,0,1],[-1,0,-1],[1,0,-1]];
   var FACES=[{name:'U',axis:'y',layer:1,sign:-1},{name:'R',axis:'x',layer:1,sign:-1},
@@ -1188,7 +1593,7 @@ function solve3x3Steps(){
     '#f97316':[0,-1],'#22c55e':[2,1],'#3b82f6':[2,-1]};
   var st={cp:new Array(8),co:new Array(8),ep:new Array(12),eo:new Array(12)};
   var ok=true;
-  G.cubies.forEach(function(cu){
+  cubies.forEach(function(cu){
     var nz=cu.p.filter(function(v){return v!==0;}).length;
     if(nz<2)return;
     var home=[0,0,0],prim=null,primAlt=null;
@@ -1273,31 +1678,437 @@ function solve3x3Steps(){
     angle:MOVES[m].angle,source:'solver'};});
 }
 
-/* ---- selesaikan step by step: urutan balik acakan + gerakan pemain ---- */
+global.EasyCubeSolver={solveTutorial:solveTutorial,solve3:solve3,
+  _test:{solvedState:solvedState,applySeq:applySeq,parseAlg:parseAlg,
+    isSolvedState:isSolvedState,allMoves:allMoves,simplifySeq:simplifySeq}};
+})(typeof window!=='undefined'?window:globalThis);
+</script>
+<script>
+/* ===== game rubik 2x2 - 5x5 (canvas 3d ringan, tanpa library) ===== */
+(function(){
+var canvas=document.getElementById('cube');
+var ctx=canvas.getContext('2d');
+var movesEl=document.getElementById('statMoves');
+var timeEl=document.getElementById('statTime');
+var statusEl=document.getElementById('gameStatus');
+var winEl=document.getElementById('winBanner');
+var undoBtn=document.getElementById('btnUndo');
+var solveBtn=document.getElementById('btnSolve');
+var solvePanel=document.getElementById('solvePanel');
+var solveStatusEl=document.getElementById('solveStatus');
+var solveTokensEl=document.getElementById('solveTokens');
+var solvePlayBtn=document.getElementById('btnSolvePlay');
+var solvePrevBtn=document.getElementById('btnSolvePrev');
+var solveNextBtn=document.getElementById('btnSolveNext');
+var solveNoteEl=document.getElementById('solveNote');
+var FACE_COLORS=[
+  {d:[0,1,0],c:'#f8fafc'},   /* atas putih */
+  {d:[0,-1,0],c:'#facc15'},  /* bawah kuning */
+  {d:[0,0,1],c:'#22c55e'},   /* depan hijau */
+  {d:[0,0,-1],c:'#3b82f6'},  /* belakang biru */
+  {d:[1,0,0],c:'#ef4444'},   /* kanan merah */
+  {d:[-1,0,0],c:'#f97316'}   /* kiri oranye */
+];
+var AXIS_IDX={x:0,y:1,z:2};
+var G={
+  n:3,cubies:[],yaw:-0.62,pitch:0.55,
+  anim:null,queue:[],busy:false,gen:0,scrambling:false,
+  moves:0,undoStack:[],history:[],scrambled:false,solved:false,solving:false,solveSteps:[],solveIdx:0,solvePlaying:false,solveGen:0,solveTimerWasRunning:false,
+  timerRunning:false,timerStart:0,elapsed:0,speed:1,
+  cssSize:320,hitPolys:[]
+};
+function coords(n){var a=[],s=-(n-1)/2;for(var i=0;i<n;i++)a.push(s+i);return a;}
+function buildCube(n){
+  G.cubies=[];
+  var cs=coords(n),half=(n-1)/2;
+  cs.forEach(function(x){cs.forEach(function(y){cs.forEach(function(z){
+    var stickers=[];
+    FACE_COLORS.forEach(function(f){
+      var v=[x,y,z],idx=f.d[0]!==0?0:(f.d[1]!==0?1:2);
+      if(v[idx]===f.d[idx]*half)stickers.push({d:f.d.slice(),c:f.c});
+    });
+    G.cubies.push({p:[x,y,z],s:stickers});
+  });});});
+}
+function rotVec(v,axis,rad){
+  var c=Math.cos(rad),s=Math.sin(rad),x=v[0],y=v[1],z=v[2];
+  if(axis==='x')return [x,y*c-z*s,y*s+z*c];
+  if(axis==='y')return [x*c+z*s,y,-x*s+z*c];
+  return [x*c-y*s,x*s+y*c,z];
+}
+function snap(v){return Math.round(v*2)/2;}
+function commitMove(axis,layers,deg){
+  var rad=deg*Math.PI/180,idx=AXIS_IDX[axis];
+  G.cubies.forEach(function(cu){
+    if(!layers.some(function(l){return Math.abs(cu.p[idx]-l)<0.01;}))return;
+    cu.p=rotVec(cu.p,axis,rad).map(snap);
+    cu.s.forEach(function(st){st.d=rotVec(st.d,axis,rad).map(function(v){return Math.round(v);});});
+  });
+}
+function isSolved(){
+  for(var i=0;i<FACE_COLORS.length;i++){
+    var d=FACE_COLORS[i].d,color=null;
+    for(var j=0;j<G.cubies.length;j++){
+      var st=G.cubies[j].s;
+      for(var k=0;k<st.length;k++){
+        if(st[k].d[0]===d[0]&&st[k].d[1]===d[1]&&st[k].d[2]===d[2]){
+          if(color===null)color=st[k].c;
+          else if(color!==st[k].c)return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+function shade(hex,f){
+  var r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return 'rgb('+Math.round(r*f)+','+Math.round(g*f)+','+Math.round(b*f)+')';
+}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function view(v){return rotVec(rotVec(v,'y',G.yaw),'x',G.pitch);}
+function render(){
+  var S=G.cssSize;
+  if(!S)return;
+  ctx.clearRect(0,0,S,S);
+  var scale=S*0.565/G.n,cx=S/2,cy=S/2;
+  var faces=[];
+  G.cubies.forEach(function(cu){
+    var pos=cu.p,turning=false;
+    if(G.anim&&G.anim.layers.some(function(l){return Math.abs(pos[AXIS_IDX[G.anim.axis]]-l)<0.01;}))turning=true;
+    function xf(v,isDir){
+      var r=v;
+      if(turning)r=rotVec(r,G.anim.axis,G.anim.rad);
+      return r;
+    }
+    var p=xf(pos);
+    var items=[];
+    FACE_COLORS.forEach(function(f){items.push({d:f.d,c:'#191512',sticker:false});});
+    cu.s.forEach(function(st){items.push({d:st.d,c:st.c,sticker:true,origDir:st.d});});
+    items.forEach(function(it){
+      var d=xf(it.d,true);
+      var nd=view(d);
+      if(nd[2]<=0.03)return;
+      var h=it.sticker?0.435:0.5,off=it.sticker?0.505:0.5;
+      var center=[p[0]+d[0]*off,p[1]+d[1]*off,p[2]+d[2]*off];
+      var u=Math.abs(d[0])<0.5?[1,0,0]:[0,1,0];
+      var v=cross(d,u);
+      var pts=[],depth=0;
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(sg){
+        var corner=[center[0]+(u[0]*sg[0]+v[0]*sg[1])*h,
+                    center[1]+(u[1]*sg[0]+v[1]*sg[1])*h,
+                    center[2]+(u[2]*sg[0]+v[2]*sg[1])*h];
+        var w=view(corner);
+        var f=16/(16-w[2]);
+        pts.push([cx+w[0]*f*scale,cy-w[1]*f*scale]);
+        depth+=w[2]/4;
+      });
+      faces.push({pts:pts,depth:depth+(it.sticker?0.02:0),c:it.c,sticker:it.sticker,
+                  nz:nd[2],cubie:cu,dir:it.origDir||null});
+    });
+  });
+  faces.sort(function(a,b){return a.depth-b.depth;});
+  G.hitPolys=[];
+  faces.forEach(function(f){
+    ctx.beginPath();
+    if(f.sticker){
+      var e=Math.hypot(f.pts[1][0]-f.pts[0][0],f.pts[1][1]-f.pts[0][1]);
+      var r=Math.min(e*0.18,10);
+      for(var i=0;i<4;i++){
+        var cur=f.pts[i],prev=f.pts[(i+3)%4],next=f.pts[(i+1)%4];
+        var d1=Math.hypot(cur[0]-prev[0],cur[1]-prev[1])||1;
+        var d2=Math.hypot(next[0]-cur[0],next[1]-cur[1])||1;
+        var p1=[cur[0]+(prev[0]-cur[0])/d1*r,cur[1]+(prev[1]-cur[1])/d1*r];
+        var p2=[cur[0]+(next[0]-cur[0])/d2*r,cur[1]+(next[1]-cur[1])/d2*r];
+        if(i===0)ctx.moveTo(p1[0],p1[1]);else ctx.lineTo(p1[0],p1[1]);
+        ctx.quadraticCurveTo(cur[0],cur[1],p2[0],p2[1]);
+      }
+      ctx.closePath();
+      ctx.fillStyle=shade(f.c,0.8+0.2*f.nz);
+    }else{
+      ctx.moveTo(f.pts[0][0],f.pts[0][1]);
+      for(var i2=1;i2<4;i2++)ctx.lineTo(f.pts[i2][0],f.pts[i2][1]);
+      ctx.closePath();
+      ctx.fillStyle=shade(f.c,0.75+0.45*f.nz);
+    }
+    ctx.fill();
+    if(f.sticker)G.hitPolys.push(f);
+  });
+}
+function fitCanvas(){
+  var wrap=canvas.parentElement;
+  var w=wrap?wrap.clientWidth-16:0;
+  if(w<50)return;
+  var size=Math.min(w,520);
+  G.cssSize=size;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.style.width=size+'px';
+  canvas.style.height=size+'px';
+  canvas.width=Math.round(size*dpr);
+  canvas.height=Math.round(size*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  render();
+}
+function fmtTime(ms){
+  var t=Math.floor(ms/1000),s=t%60,m=Math.floor(t/60)%60,h=Math.floor(t/3600);
+  function p(v){return (v<10?'0':'')+v;}
+  return (h>0?h+':'+p(m):p(m))+':'+p(s);
+}
+function updateStats(){
+  movesEl.textContent=G.moves;
+  timeEl.textContent=fmtTime(G.elapsed+(G.timerRunning?Date.now()-G.timerStart:0));
+  undoBtn.disabled=G.undoStack.length===0||G.scrambling||G.solving;
+  solveBtn.disabled=G.scrambling||G.solving||G.busy||G.solved||(!G.scrambled&&G.moves===0);
+}
+setInterval(function(){if(G.timerRunning)updateStats();},200);
+function setStatus(t){statusEl.textContent=t;}
+function startTimer(){
+  if(!G.scrambled||G.timerRunning)return;
+  G.timerRunning=true;G.timerStart=Date.now();
+}
+function stopTimer(){
+  if(G.timerRunning){G.elapsed+=Date.now()-G.timerStart;G.timerRunning=false;}
+}
+function afterPlayerMove(){
+  updateStats();
+  if(G.scrambled&&G.moves>0&&isSolved()){
+    stopTimer();G.solved=true;
+    winEl.textContent='Selesai! '+fmtTime(G.elapsed)+' · '+G.moves+' gerakan';
+    winEl.hidden=false;
+    setStatus('Kubus '+G.n+'×'+G.n+' selesai. Ketuk Acak untuk main lagi.');
+  }else{
+    if(G.solved){G.solved=false;winEl.hidden=true;}
+    if(G.scrambled)setStatus('Bermain… selesaikan kubusnya!');
+  }
+  updateStats();
+}
+function animateMove(axis,layers,fromDeg,toDeg,dur,done){
+  var gen=G.gen,start=null;
+  G.anim={axis:axis,layers:layers,rad:fromDeg*Math.PI/180};
+  function step(ts){
+    if(gen!==G.gen)return;
+    if(start===null)start=ts;
+    var t=dur<=0?1:Math.min((ts-start)/dur,1);
+    var e=1-Math.pow(1-t,3);
+    var deg=fromDeg+(toDeg-fromDeg)*e;
+    G.anim={axis:axis,layers:layers,rad:deg*Math.PI/180};
+    render();
+    if(t<1){requestAnimationFrame(step);return;}
+    G.anim=null;
+    if(toDeg!==0)commitMove(axis,layers,toDeg);
+    render();
+    if(done)done();
+  }
+  requestAnimationFrame(step);
+}
+function processQueue(){
+  if(G.busy)return;
+  var item=G.queue.shift();
+  if(!item)return;
+  G.busy=true;
+  animateMove(item.axis,item.layers||[item.layer],item.from||0,item.angle,item.dur,function(){
+    G.busy=false;
+    if(item.onDone)item.onDone();
+    processQueue();
+  });
+}
+function enqueue(item){G.queue.push(item);processQueue();}
+function playerMove(axis,layer,angle,fromDeg,isUndo){
+  startTimer();
+  enqueue({axis:axis,layer:layer,angle:angle,from:fromDeg||0,
+    dur:Math.max(70,170/G.speed),
+    onDone:function(){
+      if(isUndo){G.moves=Math.max(0,G.moves-1);G.history.pop();}
+      else{G.moves++;G.undoStack.push({axis:axis,layer:layer,angle:angle});
+        G.history.push({axis:axis,layer:layer,angle:angle,source:'player'});}
+      afterPlayerMove();
+    }});
+  updateStats();
+}
+function resetGame(status){
+  G.gen++;G.queue=[];G.busy=false;G.anim=null;G.scrambling=false;
+  G.solving=false;G.solvePlaying=false;G.solveGen++;G.solveSteps=[];G.solveIdx=0;
+  if(solvePanel)solvePanel.hidden=true;
+  document.querySelector('.game').classList.remove('solving');
+  buildCube(G.n);
+  G.moves=0;G.undoStack=[];G.history=[];G.scrambled=false;G.solved=false;
+  G.timerRunning=false;G.elapsed=0;
+  winEl.hidden=true;
+  setStatus(status||'Siap — ketuk Acak untuk mulai.');
+  updateStats();render();
+}
+function scramble(){
+  if(G.scrambling)return;
+  resetGame('Mengacak…');
+  G.scrambling=true;G.scrambled=true;updateStats();
+  var counts={2:12,3:20,4:32,5:42};
+  var count=counts[G.n],cs=coords(G.n),half=(G.n-1)/2;
+  var layers=G.n<=3?[-half,half]:cs;
+  var axes=['x','y','z'],prev=null,made=0;
+  function addMoves(k,last){
+    for(var i=0;i<k;i++){
+      var axis,layer,tries=0;
+      do{
+        axis=axes[Math.floor(Math.random()*3)];
+        layer=layers[Math.floor(Math.random()*layers.length)];
+        tries++;
+      }while(prev&&prev.axis===axis&&prev.layer===layer&&tries<10);
+      var angle=Math.random()<0.5?90:-90;
+      prev={axis:axis,layer:layer};
+      (function(isLast,mv){
+        enqueue({axis:mv.axis,layer:mv.layer,angle:mv.angle,
+          dur:Math.max(24,650/count/G.speed),
+          onDone:function(){
+            G.history.push({axis:mv.axis,layer:mv.layer,angle:mv.angle,source:'scramble'});
+            if(!isLast)return;
+            if(isSolved()){addMoves(6,true);return;}
+            G.scrambling=false;
+            setStatus('Sudah diacak — selamat bermain, atau ketuk Selesaikan step by step.');
+            updateStats();
+          }});
+      })(last&&i===k-1,{axis:axis,layer:layer,angle:angle});
+      made++;
+    }
+  }
+  addMoves(count,true);
+}
+/* ---- sentuh / mouse: geser stiker = putar sisi, geser latar = putar pandangan ---- */
+function pointInPoly(x,y,pts){
+  var inside=false;
+  for(var i=0,j=pts.length-1;i<pts.length;j=i++){
+    var xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[j][1];
+    if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;
+  }
+  return inside;
+}
+function hitTest(x,y){
+  for(var i=G.hitPolys.length-1;i>=0;i--){
+    var f=G.hitPolys[i];
+    if(pointInPoly(x,y,f.pts))return f;
+  }
+  return null;
+}
+var drag=null;
+function canvasPos(e){
+  var r=canvas.getBoundingClientRect();
+  return [e.clientX-r.left,e.clientY-r.top];
+}
+canvas.addEventListener('pointerdown',function(e){
+  if(drag)return;
+  var p=canvasPos(e);
+  var hit=(G.busy||G.scrambling||G.solving)?null:hitTest(p[0],p[1]);
+  drag={id:e.pointerId,x0:p[0],y0:p[1],lx:p[0],ly:p[1],
+        mode:hit?'pending':'orbit',hit:hit,axis:null,layer:0,vel:null,angle:0};
+  try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove',function(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  var p=canvasPos(e);
+  var dx=p[0]-drag.lx,dy=p[1]-drag.ly;
+  drag.lx=p[0];drag.ly=p[1];
+  if(drag.mode==='orbit'){
+    G.yaw+=dx*0.011;
+    G.pitch=Math.max(-1.35,Math.min(1.35,G.pitch+dy*0.011));
+    render();
+    return;
+  }
+  var tx=p[0]-drag.x0,ty=p[1]-drag.y0;
+  if(drag.mode==='pending'){
+    if(Math.hypot(tx,ty)<12)return;
+    var normal=drag.hit.dir;
+    var pos=drag.hit.cubie.p;
+    var faceCenter=[pos[0]+normal[0]*0.5,pos[1]+normal[1]*0.5,pos[2]+normal[2]*0.5];
+    var best=null;
+    ['x','y','z'].forEach(function(axis){
+      if(normal[AXIS_IDX[axis]]!==0)return;
+      var a=[0,0,0];a[AXIS_IDX[axis]]=1;
+      var vel=cross(a,faceCenter);
+      var sv=view(vel);
+      var sx=sv[0],sy=-sv[1];
+      var len=Math.hypot(sx,sy)||1;
+      sx/=len;sy/=len;
+      var dot=Math.abs(sx*tx+sy*ty);
+      if(!best||dot>best.dot)best={axis:axis,layer:pos[AXIS_IDX[axis]],vel:[sx,sy],dot:dot};
+    });
+    if(!best)return;
+    drag.axis=best.axis;drag.layer=best.layer;drag.vel=best.vel;
+    drag.mode='turn';
+  }
+  if(drag.mode==='turn'){
+    var ang=(tx*drag.vel[0]+ty*drag.vel[1])*1.35;
+    drag.angle=Math.max(-115,Math.min(115,ang));
+    G.anim={axis:drag.axis,layers:[drag.layer],rad:drag.angle*Math.PI/180};
+    render();
+  }
+});
+function endDrag(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  var d=drag;drag=null;
+  if(d.mode!=='turn')return;
+  G.anim=null;
+  if(Math.abs(d.angle)>=28){
+    playerMove(d.axis,d.layer,d.angle>0?90:-90,d.angle,false);
+  }else{
+    enqueue({axis:d.axis,layer:d.layer,angle:0,from:d.angle,dur:110});
+  }
+}
+canvas.addEventListener('pointerup',endDrag);
+canvas.addEventListener('pointercancel',endDrag);
+/* ---- tombol ---- */
+document.querySelectorAll('.size-seg button').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    document.querySelectorAll('.size-seg button').forEach(function(b){
+      b.setAttribute('aria-pressed',b===btn?'true':'false');
+    });
+    G.n=parseInt(btn.getAttribute('data-size'),10);
+    resetGame('Kubus '+G.n+'×'+G.n+' siap — ketuk Acak untuk mulai.');
+  });
+});
+document.getElementById('btnScramble').addEventListener('click',scramble);
+document.getElementById('btnReset').addEventListener('click',function(){resetGame();});
+undoBtn.addEventListener('click',function(){
+  if(G.scrambling||G.solving||G.undoStack.length===0)return;
+  var m=G.undoStack.pop();
+  playerMove(m.axis,m.layer,-m.angle,0,true);
+});
+/* ---- selesaikan step by step: metode tutorial (2/4/5) / tercepat (3) ---- */
 function moveInfo(m){
   var half=(G.n-1)/2;
   var faces={x:['R','L','kanan','kiri','M'],y:['U','D','atas','bawah','E'],z:['F','B','depan','belakang','S']}[m.axis];
+  var layers=m.layers||[m.layer];
   var code,desc,clockwise;
-  if(Math.abs(m.layer)<0.01){
+  if(layers.length>1){
+    var outer=layers.reduce(function(a,b){return Math.abs(b)>Math.abs(a)?b:a;},layers[0]);
+    var positive=outer>0;
+    code=(positive?faces[0]:faces[1])+'w';
+    clockwise=positive?(m.angle<0):(m.angle>0);
+    desc='Putar dua lapisan sisi '+(positive?faces[2]:faces[3])+' sekaligus ('+code+') '
+      +(clockwise?'searah jarum jam':'berlawanan arah jarum jam');
+  }else if(Math.abs(layers[0])<0.01){
     code=faces[4];
     var baseAngle=(m.axis==='z')?-90:90;
     clockwise=(m.angle===baseAngle);
     var follow=(m.axis==='x'?'kiri':(m.axis==='y'?'bawah':'depan'));
     desc='Putar lapisan tengah ('+code+') '+(clockwise?'mengikuti arah sisi '+follow:'berlawanan arah sisi '+follow);
   }else{
-    var positive=m.layer>0;
-    var dist=Math.round(half-Math.abs(m.layer))+1;
-    code=(dist>1?dist:'')+(positive?faces[0]:faces[1]);
-    clockwise=positive?(m.angle<0):(m.angle>0);
-    var sideName=positive?faces[2]:faces[3];
+    var layer=layers[0],positive2=layer>0;
+    var dist=Math.round(half-Math.abs(layer))+1;
+    code=(dist>1?dist:'')+(positive2?faces[0]:faces[1]);
+    clockwise=positive2?(m.angle<0):(m.angle>0);
+    var sideName=positive2?faces[2]:faces[3];
     desc=(dist===1?'Putar sisi '+sideName+' ('+code+')'
       :'Putar lapisan dalam ke-'+dist+' dari sisi '+sideName+' ('+code+')')
       +' '+(clockwise?'searah jarum jam':'berlawanan arah jarum jam');
   }
   if(Math.abs(m.angle)===180){code+='2';
-    desc=desc.replace(/ (searah|berlawanan arah) jarum jam$/,'')+' 180°';}
+    desc=desc.replace(/ (searah|berlawanan arah)( arah)?( jarum jam| sisi \w+)$/,'')+' 180°';}
   else if(!clockwise)code+="'";
   return {code:code,desc:desc};
+}
+function solveStepDur(angle){
+  var total=G.solveSteps.length;
+  var base=total>300?120:(total>120?190:430);
+  return Math.max(80,base/G.speed)*Math.abs(angle)/90;
 }
 function updateSolveUI(){
   if(!solvePanel)return;
@@ -1306,20 +2117,28 @@ function updateSolveUI(){
   var html='';
   G.solveSteps.forEach(function(st,i){
     var cls=i<idx?'done':(i===idx?'current':'');
-    html+='<span class="'+cls+'">'+moveInfo(st).code+'</span>';
+    html+='<span class="'+cls+'" title="'+(st.stage||'')+'">'+moveInfo(st).code+'</span>';
   });
   solveTokensEl.innerHTML=html;
+  var current=solveTokensEl.children[Math.min(idx,total-1)];
+  if(current&&typeof current.offsetTop==='number'){
+    solveTokensEl.scrollTop=Math.max(0,current.offsetTop-solveTokensEl.offsetTop-36);
+  }
   if(total===0){solveStatusEl.textContent='';}
   else if(idx>=total){
     var last=moveInfo(G.solveSteps[total-1]);
-    solveStatusEl.innerHTML='Selesai — kubus sudah solved. Langkah terakhir <b>'+last.code+'</b>: '+last.desc+'.';
+    solveStatusEl.innerHTML='<span class="stage">'+(G.solveSteps[total-1].stage||'')+'</span>'+
+      'Selesai — kubus sudah solved. Langkah terakhir <b>'+last.code+'</b>: '+last.desc+'.';
   }else if(idx===0){
     var first=moveInfo(G.solveSteps[0]);
-    solveStatusEl.innerHTML='Siap. Langkah 1 dari '+total+': <b>'+first.code+'</b> — '+first.desc+'.';
+    solveStatusEl.innerHTML='<span class="stage">'+(G.solveSteps[0].stage||'')+'</span>'+
+      'Siap. Langkah 1 dari '+total+': <b>'+first.code+'</b> — '+first.desc+'.';
   }else{
     var doneInfo=moveInfo(G.solveSteps[idx-1]);
     var nextInfo=moveInfo(G.solveSteps[idx]);
-    solveStatusEl.innerHTML='Langkah '+idx+' dari '+total+' selesai: <b>'+doneInfo.code+'</b> — '+doneInfo.desc+'. Berikutnya <b>'+nextInfo.code+'</b>: '+nextInfo.desc+'.';
+    solveStatusEl.innerHTML='<span class="stage">'+(G.solveSteps[idx].stage||'')+'</span>'+
+      'Langkah '+idx+' dari '+total+' selesai: <b>'+doneInfo.code+'</b>. Berikutnya <b>'+
+      nextInfo.code+'</b>: '+nextInfo.desc+'.';
   }
   solvePlayBtn.textContent=G.solvePlaying?'⏸ Jeda':'▶ Putar';
   solvePlayBtn.disabled=idx>=total;
@@ -1329,53 +2148,60 @@ function updateSolveUI(){
 }
 function startSolve(){
   if(G.scrambling||G.solving||G.busy)return;
-  if(G.n!==3&&G.history.length===0)return;
   if(isSolved()){setStatus('Kubus sudah solved — ketuk Acak untuk main lagi.');return;}
-  if(G.n===3){
-    solveBtn.disabled=true;
-    setStatus('Mencari gerakan tercepat menyelesaikan 3×3…');
-    setTimeout(function(){
-      var steps=null;
-      try{steps=solve3x3Steps();}catch(e){steps=null;}
-      if(!steps||steps.length===0){
-        if(G.history.length===0){setStatus('Solver gagal membaca kubus — ketuk Acak untuk coba lagi.');updateStats();return;}
-        steps=G.history.slice().reverse().map(function(m){
-          return {axis:m.axis,layer:m.layer,angle:-m.angle,source:m.source};});
-        beginSolve(steps,false);
-        return;
+  solveBtn.disabled=true;
+  setStatus(G.n===3?'Mencari gerakan tercepat menyelesaikan 3×3…'
+    :'Menyusun langkah sesuai tutorial '+G.n+'×'+G.n+'…');
+  var n=G.n,cubies=G.cubies;
+  setTimeout(function(){
+    if(n!==G.n||G.solving)return;
+    var steps=null;
+    try{
+      if(n===3){
+        var raw=window.EasyCubeSolver.solve3(cubies);
+        if(raw)steps=raw.map(function(m){
+          return {axis:m.axis,layers:[m.layer],angle:m.angle,
+            stage:'Solver tercepat 3×3',source:'solver'};
+        });
+      }else{
+        steps=window.EasyCubeSolver.solveTutorial(n,cubies);
       }
-      beginSolve(steps,true);
-    },40);
-    return;
-  }
-  beginSolve(G.history.slice().reverse().map(function(m){
-    return {axis:m.axis,layer:m.layer,angle:-m.angle,source:m.source};
-  }),false);
+    }catch(e){steps=null;}
+    if(!steps||steps.length===0){
+      setStatus('Solver gagal membaca kubus — ketuk Acak untuk coba lagi.');
+      updateStats();return;
+    }
+    beginSolve(steps);
+  },40);
 }
-function beginSolve(steps,isSolver){
+function beginSolve(steps){
   G.solveSteps=steps;
-  solveNoteEl.innerHTML=isSolver
+  solveNoteEl.innerHTML=G.n===3
     ?'Khusus <strong>3×3</strong>, ini <strong>solver sungguhan</strong> (Kociemba dua fase) yang mencari gerakan tercepat dari posisi kubus saat ini — biasanya sekitar 18–22 gerakan, bukan mengulang urutan acakan.'
-    :'Peragaan ini mengikuti <strong>urutan balik acakan dan gerakanmu sendiri</strong> sampai kubus kembali solved — bukan solver optimal dan bukan metode tutorial. Cocok untuk melihat jalan pulangnya satu gerakan demi satu.';
+    :(G.n===2
+      ?'Mengikuti <strong>metode tutorial 2×2</strong>: lapis pertama putih, posisikan sudut kuning, lalu putar sudut kuning — bukan mengulang urutan acakan. Code-nya ada di bawah tombol.'
+      :'Mengikuti <strong>metode reduksi tutorial '+G.n+'×'+G.n+'</strong>: buat center, pairing edge, parity bila muncul, lalu selesaikan seperti 3×3 dengan gerakan tercepat — bukan mengulang urutan acakan. Code-nya ada di bawah tombol.');
   G.solveIdx=0;G.solving=true;G.solvePlaying=false;G.solveGen++;
   G.solveTimerWasRunning=G.timerRunning;
+  G.undoStack=[];
   stopTimer();
   winEl.hidden=true;
+  document.querySelector('.game').classList.add('solving');
   setStatus('Mode Selesaikan — ikuti langkahnya satu per satu.');
   updateSolveUI();
-  if(solvePanel.scrollIntoView)solvePanel.scrollIntoView({behavior:'smooth',block:'nearest'});
+  fitCanvas();
+  var board=document.querySelector('.board-wrap');
+  if(board&&board.scrollIntoView)board.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function solveStepForward(){
   if(!G.solving||G.busy||G.solveIdx>=G.solveSteps.length)return;
   var gen=G.solveGen;
   var st=G.solveSteps[G.solveIdx];
-  enqueue({axis:st.axis,layer:st.layer,angle:st.angle,
-    dur:Math.max(140,430/G.speed)*Math.abs(st.angle)/90,
+  enqueue({axis:st.axis,layers:st.layers,angle:st.angle,
+    dur:solveStepDur(st.angle),
     onDone:function(){
       if(gen!==G.solveGen)return;
       G.solveIdx++;
-      if(st.source!=='solver')G.history.pop();
-      if(st.source==='player'){G.moves=Math.max(0,G.moves-1);G.undoStack.pop();}
       if(G.solveIdx>=G.solveSteps.length){
         G.solvePlaying=false;
         if(isSolved()){
@@ -1389,7 +2215,7 @@ function solveStepForward(){
       if(G.solvePlaying&&G.solveIdx<G.solveSteps.length){
         setTimeout(function(){
           if(gen===G.solveGen&&G.solving&&G.solvePlaying)solveStepForward();
-        },Math.max(60,170/G.speed));
+        },Math.max(40,(G.solveSteps.length>300?45:170)/G.speed));
       }
     }});
   updateSolveUI();
@@ -1398,14 +2224,11 @@ function solveStepBackward(){
   if(!G.solving||G.busy||G.solvePlaying||G.solveIdx<=0)return;
   var gen=G.solveGen;
   var st=G.solveSteps[G.solveIdx-1];
-  var back={axis:st.axis,layer:st.layer,angle:-st.angle};
-  enqueue({axis:back.axis,layer:back.layer,angle:back.angle,
-    dur:Math.max(140,430/G.speed)*Math.abs(back.angle)/90,
+  enqueue({axis:st.axis,layers:st.layers,angle:-st.angle,
+    dur:solveStepDur(st.angle),
     onDone:function(){
       if(gen!==G.solveGen)return;
       G.solveIdx--;
-      if(st.source!=='solver')G.history.push({axis:back.axis,layer:back.layer,angle:back.angle,source:st.source});
-      if(st.source==='player'){G.moves++;G.undoStack.push({axis:back.axis,layer:back.layer,angle:back.angle});}
       G.solved=false;winEl.hidden=true;
       setStatus('Mode Selesaikan — ikuti langkahnya satu per satu.');
       updateSolveUI();
@@ -1416,6 +2239,8 @@ function closeSolve(){
   if(!G.solving)return;
   G.solving=false;G.solvePlaying=false;G.solveGen++;
   solvePanel.hidden=true;
+  document.querySelector('.game').classList.remove('solving');
+  fitCanvas();
   if(!G.solved&&G.scrambled){
     setStatus('Bermain… selesaikan kubusnya!');
     if(G.solveTimerWasRunning)startTimer();
