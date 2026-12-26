@@ -2,7 +2,7 @@
 
 Game Rubik yang bisa dimainkan di HP dan browser: pilih ukuran **2×2, 3×3, 4×4, atau 5×5**, geser stiker untuk memutar sisi, geser latar untuk memutar pandangan. Ada tombol Acak (scramble), Reset, Batal, penghitung gerakan dan waktu, serta deteksi selesai.
 
-Di dalam **Setting** ada tutorial cara menyelesaikan step by step yang akurat untuk 2×2, 3×3, 4×4, dan 5×5, lengkap dengan contoh diagram posisi warna sebelum code dijalankan.
+Di dalam **Setting** ada tutorial cara menyelesaikan step by step yang akurat untuk 2×2, 3×3, 4×4, dan 5×5, lengkap dengan animasi gerakan cube 3D step by step di tiap code (Putar, Ulangi, Maju/Mundur, posisi sebelum dan sesudah) serta contoh diagram posisi warna sebelum code dijalankan.
 
 ## Versi web (GitHub Pages)
 
