@@ -2,11 +2,12 @@
 
 APK offline dari versi web Easy Cube (`docs/index.html` di repo
 APP-EASY-CUBE): game Rubik 2×2–5×5, tutorial step by step dengan animasi
-cube 3D di Setting, tombol Selesaikan (3×3 solver Kociemba gerakan
-tercepat; 2×2/4×4/5×5 metode tutorial).
+cube 3D di Setting, dua tombol Selesaikan: step by step (metode tutorial;
+3×3 solver Kociemba gerakan tercepat) dan cepat ⚡ (solver solusi
+pendek semua ukuran; 4×4/5×5 reduksi efisien, bukan optimal mutlak).
 
 - Package: `id.edunusa.easycube`
-- Versi: 1.0 (versionCode 1), minSdk 24, targetSdk 34
+- Versi: 1.1 (versionCode 2), minSdk 24, targetSdk 34
 - Tanpa izin internet — sepenuhnya offline, isi sama dengan versi web.
 - Tombol Back HP: menutup panel Selesaikan / kembali dari Setting dulu,
   baru keluar aplikasi.

@@ -17,7 +17,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/compiled"
 "$BT/aapt2" compile --dir res -o "$OUT/compiled/res.zip"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$ANDROID_JAR" \
   --manifest AndroidManifest.xml -A assets "$OUT/compiled/res.zip" \
-  --min-sdk-version 24 --target-sdk-version 34 --version-code 1 --version-name 1.0
+  --min-sdk-version 24 --target-sdk-version 34 --version-code 2 --version-name 1.1
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
   -d "$OUT/classes" src/id/edunusa/easycube/MainActivity.java
 "$BT/d8" --lib "$ANDROID_JAR" --min-api 24 --output "$OUT/dex" \
@@ -32,8 +32,8 @@ if [ ! -f keystore.jks ]; then
 fi
 "$BT/apksigner" sign --ks keystore.jks --ks-key-alias easycube \
   --ks-pass pass:"$KS_PASS" --key-pass pass:"$KS_PASS" \
-  --out "$OUT/easy-cube-v1.0.apk" "$OUT/aligned.apk"
-"$BT/apksigner" verify --verbose "$OUT/easy-cube-v1.0.apk"
+  --out "$OUT/easy-cube-v1.1.apk" "$OUT/aligned.apk"
+"$BT/apksigner" verify --verbose "$OUT/easy-cube-v1.1.apk"
 mkdir -p "$HOME/workspace/your_files"
-cp "$OUT/easy-cube-v1.0.apk" "$HOME/workspace/your_files/easy-cube-v1.0.apk"
-ls -la "$HOME/workspace/your_files/easy-cube-v1.0.apk"
+cp "$OUT/easy-cube-v1.1.apk" "$HOME/workspace/your_files/easy-cube-v1.1.apk"
+ls -la "$HOME/workspace/your_files/easy-cube-v1.1.apk"
