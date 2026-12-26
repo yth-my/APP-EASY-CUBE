@@ -264,7 +264,7 @@ section{scroll-margin-top:136px}
 
   <div class="solve-panel" id="solvePanel" hidden>
     <h2>Menyelesaikan step by step</h2>
-    <p class="solve-note">Peragaan ini mengikuti <strong>urutan balik acakan dan gerakanmu sendiri</strong> sampai kubus kembali solved — bukan solver optimal dan bukan metode tutorial. Cocok untuk melihat jalan pulangnya satu gerakan demi satu.</p>
+    <p class="solve-note" id="solveNote">Peragaan ini mengikuti <strong>urutan balik acakan dan gerakanmu sendiri</strong> sampai kubus kembali solved — bukan solver optimal dan bukan metode tutorial. Cocok untuk melihat jalan pulangnya satu gerakan demi satu.</p>
     <p class="solve-status" id="solveStatus" aria-live="polite"></p>
     <div class="solve-tokens" id="solveTokens" aria-label="Urutan gerakan penyelesaian"></div>
     <div class="solve-controls">
@@ -697,6 +697,7 @@ var solveTokensEl=document.getElementById('solveTokens');
 var solvePlayBtn=document.getElementById('btnSolvePlay');
 var solvePrevBtn=document.getElementById('btnSolvePrev');
 var solveNextBtn=document.getElementById('btnSolveNext');
+var solveNoteEl=document.getElementById('solveNote');
 var FACE_COLORS=[
   {d:[0,1,0],c:'#f8fafc'},   /* atas putih */
   {d:[0,-1,0],c:'#facc15'},  /* bawah kuning */
@@ -853,7 +854,7 @@ function updateStats(){
   movesEl.textContent=G.moves;
   timeEl.textContent=fmtTime(G.elapsed+(G.timerRunning?Date.now()-G.timerStart:0));
   undoBtn.disabled=G.undoStack.length===0||G.scrambling||G.solving;
-  solveBtn.disabled=!G.scrambled||G.scrambling||G.solving||G.busy||G.history.length===0||G.solved;
+  solveBtn.disabled=!G.scrambled||G.scrambling||G.solving||G.busy||G.solved||(G.n!==3&&G.history.length===0);
 }
 setInterval(function(){if(G.timerRunning)updateStats();},200);
 function setStatus(t){statusEl.textContent=t;}
@@ -1066,6 +1067,212 @@ undoBtn.addEventListener('click',function(){
   var m=G.undoStack.pop();
   playerMove(m.axis,m.layer,-m.angle,0,true);
 });
+/* ---- solver 3x3 sungguhan (Kociemba dua fase, tabel diturunkan dari geometri kubus) ---- */
+var solver3Tables=null;
+function solve3x3Steps(){
+  var CORNER_POS=[[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
+  var EDGE_POS=[[1,1,0],[0,1,1],[-1,1,0],[0,1,-1],[1,-1,0],[0,-1,1],[-1,-1,0],[0,-1,-1],[1,0,1],[-1,0,1],[-1,0,-1],[1,0,-1]];
+  var FACES=[{name:'U',axis:'y',layer:1,sign:-1},{name:'R',axis:'x',layer:1,sign:-1},
+    {name:'F',axis:'z',layer:1,sign:-1},{name:'D',axis:'y',layer:-1,sign:1},
+    {name:'L',axis:'x',layer:-1,sign:1},{name:'B',axis:'z',layer:-1,sign:1}];
+  var AX={x:0,y:1,z:2};
+  function rotVec(v,axis,deg){var rad=deg*Math.PI/180,c=Math.round(Math.cos(rad)),s=Math.round(Math.sin(rad));
+    var x=v[0],y=v[1],z=v[2];
+    if(axis==='x')return[x,y*c-z*s,y*s+z*c];
+    if(axis==='y')return[x*c+z*s,y,-x*s+z*c];
+    return[x*c-y*s,x*s+y*c,z];}
+  var MOVES=[];
+  for(var f=0;f<6;f++)for(var p=1;p<=3;p++){var face=FACES[f];
+    MOVES.push({face:f,power:p,axis:face.axis,layer:face.layer,
+      angle:p===2?180:face.sign*90*(p===1?1:-1)});}
+  function posIndex(list,p){for(var i=0;i<list.length;i++)
+    if(list[i][0]===p[0]&&list[i][1]===p[1]&&list[i][2]===p[2])return i;return -1;}
+  function movePerms(positions,move){var dest=new Array(positions.length),src=new Array(positions.length);
+    positions.forEach(function(p,i){var q=p;
+      if(p[AX[move.axis]]===move.layer)q=rotVec(p,move.axis,move.angle);
+      var j=posIndex(positions,q);dest[i]=j;src[j]=i;});
+    return{dest:dest,src:src};}
+  function cornerOrient(pos,normal){if(normal[1]!==0)return 0;
+    var b=[0,pos[1]>0?1:-1,0];
+    var cross=[b[1]*normal[2]-b[2]*normal[1],b[2]*normal[0]-b[0]*normal[2],b[0]*normal[1]-b[1]*normal[0]];
+    return (cross[0]*pos[0]+cross[1]*pos[1]+cross[2]*pos[2])>0?1:2;}
+  function edgeFlip(pos,normal){var refAxis=pos[1]!==0?1:2;
+    var nAxis=normal[0]!==0?0:(normal[1]!==0?1:2);
+    return nAxis===refAxis?0:1;}
+  function primCorner(piece){return[0,CORNER_POS[piece][1]>0?1:-1,0];}
+  function primEdge(piece){var h=EDGE_POS[piece];
+    return h[1]!==0?[0,h[1]>0?1:-1,0]:[0,0,h[2]>0?1:-1];}
+  var cornerTrans=MOVES.map(function(m){var pr=movePerms(CORNER_POS,m),delta=new Array(8);
+    for(var j=0;j<8;j++){var i=pr.src[j],n=primCorner(i);
+      if(CORNER_POS[i][AX[m.axis]]===m.layer)n=rotVec(n,m.axis,m.angle);
+      delta[j]=cornerOrient(CORNER_POS[j],n);}
+    return{src:pr.src,delta:delta};});
+  var edgeTrans=MOVES.map(function(m){var pr=movePerms(EDGE_POS,m),delta=new Array(12);
+    for(var j=0;j<12;j++){var i=pr.src[j],n=primEdge(i);
+      if(EDGE_POS[i][AX[m.axis]]===m.layer)n=rotVec(n,m.axis,m.angle);
+      delta[j]=edgeFlip(EDGE_POS[j],n);}
+    return{src:pr.src,delta:delta};});
+  function applyMove(st,m){var ct=cornerTrans[m],et=edgeTrans[m];
+    var cp=new Array(8),co=new Array(8),ep=new Array(12),eo=new Array(12),j,i;
+    for(j=0;j<8;j++){i=ct.src[j];cp[j]=st.cp[i];co[j]=(st.co[i]+ct.delta[j])%3;}
+    for(j=0;j<12;j++){i=et.src[j];ep[j]=st.ep[i];eo[j]=st.eo[i]^et.delta[j];}
+    return{cp:cp,co:co,ep:ep,eo:eo};}
+  function isSolvedState(st){var i;
+    for(i=0;i<8;i++)if(st.cp[i]!==i||st.co[i]!==0)return false;
+    for(i=0;i<12;i++)if(st.ep[i]!==i||st.eo[i]!==0)return false;
+    return true;}
+  function twistCoord(co){var v=0;for(var i=0;i<7;i++)v=v*3+co[i];return v;}
+  function flipCoord(eo){var v=0;for(var i=0;i<11;i++)v=v*2+eo[i];return v;}
+  var sliceCombos=[],sliceRank={};
+  for(var a=0;a<12;a++)for(var b=a+1;b<12;b++)for(var c=b+1;c<12;c++)for(var d=c+1;d<12;d++){
+    sliceRank[[a,b,c,d].join(',')]=sliceCombos.length;sliceCombos.push([a,b,c,d]);}
+  function sliceCoord(ep){var pos=[];for(var i=0;i<12;i++)if(ep[i]>=8)pos.push(i);
+    return sliceRank[pos.join(',')];}
+  var SLICE_GOAL=sliceCoord([0,1,2,3,4,5,6,7,8,9,10,11]);
+  var FACT=[1,1,2,6,24,120,720,5040,40320];
+  function permRank(p){var r=0,n=p.length,i,j,c;
+    for(i=0;i<n;i++){c=0;for(j=i+1;j<n;j++)if(p[j]<p[i])c++;r=r*(n-i)+c;}return r;}
+  function permUnrank(r,n){var avail=[],p=[],i,idx;
+    for(i=0;i<n;i++)avail.push(i);
+    for(i=0;i<n;i++){idx=Math.floor(r/FACT[n-1-i]);r%=FACT[n-1-i];p.push(avail.splice(idx,1)[0]);}
+    return p;}
+  function buildTables(){
+    var twistMove=new Uint16Array(2187*18),flipMove=new Uint16Array(2048*18),
+        sliceMove=new Uint16Array(495*18),v,m,j;
+    for(v=0;v<2187;v++){var co=new Array(8),x=v,sum=0;
+      for(var i=6;i>=0;i--){co[i]=x%3;x=(x/3)|0;sum+=co[i];}co[7]=(3-sum%3)%3;
+      for(m=0;m<18;m++){var ct=cornerTrans[m],nco=new Array(8);
+        for(j=0;j<8;j++)nco[j]=(co[ct.src[j]]+ct.delta[j])%3;
+        twistMove[v*18+m]=twistCoord(nco);}}
+    for(v=0;v<2048;v++){var eo=new Array(12),esum=0;
+      for(var i2=0;i2<11;i2++){eo[i2]=(v>>(10-i2))&1;esum+=eo[i2];}eo[11]=esum%2;
+      for(m=0;m<18;m++){var et=edgeTrans[m],neo=new Array(12);
+        for(j=0;j<12;j++)neo[j]=eo[et.src[j]]^et.delta[j];
+        flipMove[v*18+m]=flipCoord(neo);}}
+    for(v=0;v<495;v++){var set={};sliceCombos[v].forEach(function(q){set[q]=1;});
+      for(m=0;m<18;m++){var et2=edgeTrans[m],pos=[];
+        for(j=0;j<12;j++)if(set[et2.src[j]])pos.push(j);
+        sliceMove[v*18+m]=sliceRank[pos.join(',')];}}
+    var PHASE2=[0,1,2,9,10,11,4,16,7,13];
+    var cornerMove=new Uint16Array(40320*10),udEdgeMove=new Uint16Array(40320*10),
+        slicePermMove=new Uint8Array(24*10);
+    for(v=0;v<40320;v++){var p=permUnrank(v,8);
+      PHASE2.forEach(function(mm,k){var ct=cornerTrans[mm],np=new Array(8);
+        for(var j=0;j<8;j++)np[j]=p[ct.src[j]];cornerMove[v*10+k]=permRank(np);});}
+    for(v=0;v<40320;v++){var p2=permUnrank(v,8);
+      PHASE2.forEach(function(mm,k){var et=edgeTrans[mm],np=new Array(8);
+        for(var j=0;j<8;j++)np[j]=p2[et.src[j]];udEdgeMove[v*10+k]=permRank(np);});}
+    for(v=0;v<24;v++){var p3=permUnrank(v,4);
+      PHASE2.forEach(function(mm,k){var et=edgeTrans[mm],np=new Array(4);
+        for(var j=0;j<4;j++)np[j]=p3[et.src[8+j]-8];slicePermMove[v*10+k]=permRank(np);});}
+    function bfs(size,goal,transA,transB,dimB,nMoves){
+      var dist=new Uint8Array(size),i;
+      for(i=0;i<size;i++)dist[i]=255;
+      dist[goal]=0;
+      var queue=new Int32Array(size),head=0,tail=0;queue[tail++]=goal;
+      while(head<tail){var cur=queue[head++],dd=dist[cur]+1;
+        var aa=(cur/dimB)|0,bb=cur%dimB;
+        for(var mm=0;mm<nMoves;mm++){
+          var idx=transA[aa*nMoves+mm]*dimB+transB[bb*nMoves+mm];
+          if(dist[idx]===255){dist[idx]=dd;queue[tail++]=idx;}}}
+      return dist;}
+    return{twistMove:twistMove,flipMove:flipMove,sliceMove:sliceMove,
+      cornerMove:cornerMove,udEdgeMove:udEdgeMove,slicePermMove:slicePermMove,PHASE2:PHASE2,
+      pruneSliceTwist:bfs(495*2187,SLICE_GOAL*2187,sliceMove,twistMove,2187,18),
+      pruneSliceFlip:bfs(495*2048,SLICE_GOAL*2048,sliceMove,flipMove,2048,18),
+      pruneCornerSlice:bfs(40320*24,0,cornerMove,slicePermMove,24,10),
+      pruneUDEdgeSlice:bfs(40320*24,0,udEdgeMove,slicePermMove,24,10)};
+  }
+  /* baca keadaan kubus game saat ini */
+  var COLOR_AXIS={'#f8fafc':[1,1],'#facc15':[1,-1],'#ef4444':[0,1],
+    '#f97316':[0,-1],'#22c55e':[2,1],'#3b82f6':[2,-1]};
+  var st={cp:new Array(8),co:new Array(8),ep:new Array(12),eo:new Array(12)};
+  var ok=true;
+  G.cubies.forEach(function(cu){
+    var nz=cu.p.filter(function(v){return v!==0;}).length;
+    if(nz<2)return;
+    var home=[0,0,0],prim=null,primAlt=null;
+    cu.s.forEach(function(s2){var ca=COLOR_AXIS[s2.c];
+      if(!ca){ok=false;return;}
+      home[ca[0]]=ca[1];
+      if(s2.c==='#f8fafc'||s2.c==='#facc15')prim=s2.d;
+      if(s2.c==='#22c55e'||s2.c==='#3b82f6')primAlt=s2.d;});
+    if(nz===3){var pi=posIndex(CORNER_POS,cu.p),piece=posIndex(CORNER_POS,home);
+      if(pi<0||piece<0||!prim){ok=false;return;}
+      st.cp[pi]=piece;st.co[pi]=cornerOrient(cu.p,prim);}
+    else{var ei=posIndex(EDGE_POS,cu.p),epiece=posIndex(EDGE_POS,home);
+      var pn=prim||primAlt;
+      if(ei<0||epiece<0||!pn){ok=false;return;}
+      st.ep[ei]=epiece;st.eo[ei]=edgeFlip(cu.p,pn);}
+  });
+  if(!ok||st.cp.indexOf(undefined)>=0||st.ep.indexOf(undefined)>=0)return null;
+  if(isSolvedState(st))return[];
+  if(!solver3Tables)solver3Tables=buildTables();
+  var T=solver3Tables,t0=Date.now(),deadline=t0+1000;
+  var twist0=twistCoord(st.co),flip0=flipCoord(st.eo),slice0=sliceCoord(st.ep);
+  var lb1=Math.max(T.pruneSliceTwist[slice0*2187+twist0],T.pruneSliceFlip[slice0*2048+flip0]);
+  var best=null,bestTotal=Infinity,nodes=0,timeUp=false;
+  function phase2Search(corner,ud,sp,maxDepth){
+    var lb=Math.max(T.pruneCornerSlice[corner*24+sp],T.pruneUDEdgeSlice[ud*24+sp]);
+    for(var depth=lb;depth<=maxDepth;depth++){
+      var path=[],found=null;
+      (function dfs(c,u,s,rem,prevFace){
+        if(found)return;
+        if(rem===0){if(c===0&&u===0&&s===0)found=path.slice();return;}
+        var h=Math.max(T.pruneCornerSlice[c*24+s],T.pruneUDEdgeSlice[u*24+s]);
+        if(h>rem)return;
+        for(var k=0;k<10;k++){var m=T.PHASE2[k],fc=MOVES[m].face;
+          if(fc===prevFace)continue;
+          if(prevFace>=0&&fc%3===prevFace%3&&fc<prevFace)continue;
+          path.push(m);
+          dfs(T.cornerMove[c*10+k],T.udEdgeMove[u*10+k],T.slicePermMove[s*10+k],rem-1,fc);
+          path.pop();if(found)return;}
+      })(corner,ud,sp,depth,-1);
+      if(found)return found;
+    }
+    return null;
+  }
+  function tryPhase1Solution(path){
+    var s2=st,i;
+    for(i=0;i<path.length;i++)s2=applyMove(s2,path[i]);
+    var corner=permRank(s2.cp),ud=permRank(s2.ep.slice(0,8)),
+        sp=permRank(s2.ep.slice(8).map(function(v){return v-8;}));
+    var lb2=Math.max(T.pruneCornerSlice[corner*24+sp],T.pruneUDEdgeSlice[ud*24+sp]);
+    if(path.length+lb2>=bestTotal)return;
+    var sol2=phase2Search(corner,ud,sp,Math.min(18,bestTotal-path.length-1));
+    if(sol2&&path.length+sol2.length<bestTotal){
+      bestTotal=path.length+sol2.length;best=path.concat(sol2);}
+  }
+  for(var d1=lb1;d1<=12&&d1<bestTotal;d1++){
+    var path=[];
+    (function dfs(twist,flip,slice,rem,prevFace){
+      if(timeUp||bestTotal<=19)return;
+      if((++nodes&4095)===0&&best&&Date.now()>deadline){timeUp=true;return;}
+      if(rem===0){
+        if(twist===0&&flip===0&&slice===SLICE_GOAL)tryPhase1Solution(path);
+        return;}
+      if(twist===0&&flip===0&&slice===SLICE_GOAL)return;
+      var h=Math.max(T.pruneSliceTwist[slice*2187+twist],T.pruneSliceFlip[slice*2048+flip]);
+      if(h>rem)return;
+      for(var m=0;m<18;m++){var fc=MOVES[m].face;
+        if(fc===prevFace)continue;
+        if(prevFace>=0&&fc%3===prevFace%3&&fc<prevFace)continue;
+        path.push(m);
+        dfs(T.twistMove[twist*18+m],T.flipMove[flip*18+m],T.sliceMove[slice*18+m],rem-1,fc);
+        path.pop();if(timeUp||bestTotal<=19)return;}
+    })(twist0,flip0,slice0,d1,-1);
+    if(timeUp||bestTotal<=19)break;
+    if(best&&Date.now()>deadline)break;
+  }
+  if(!best)return null;
+  /* verifikasi internal sebelum diperagakan */
+  var chk=st;
+  best.forEach(function(m){chk=applyMove(chk,m);});
+  if(!isSolvedState(chk))return null;
+  return best.map(function(m){return{axis:MOVES[m].axis,layer:MOVES[m].layer,
+    angle:MOVES[m].angle,source:'solver'};});
+}
+
 /* ---- selesaikan step by step: urutan balik acakan + gerakan pemain ---- */
 function moveInfo(m){
   var half=(G.n-1)/2;
@@ -1087,7 +1294,9 @@ function moveInfo(m){
       :'Putar lapisan dalam ke-'+dist+' dari sisi '+sideName+' ('+code+')')
       +' '+(clockwise?'searah jarum jam':'berlawanan arah jarum jam');
   }
-  if(!clockwise)code+="'";
+  if(Math.abs(m.angle)===180){code+='2';
+    desc=desc.replace(/ (searah|berlawanan arah) jarum jam$/,'')+' 180°';}
+  else if(!clockwise)code+="'";
   return {code:code,desc:desc};
 }
 function updateSolveUI(){
@@ -1119,11 +1328,35 @@ function updateSolveUI(){
   updateStats();
 }
 function startSolve(){
-  if(G.scrambling||G.solving||G.busy||G.history.length===0)return;
+  if(G.scrambling||G.solving||G.busy)return;
+  if(G.n!==3&&G.history.length===0)return;
   if(isSolved()){setStatus('Kubus sudah solved — ketuk Acak untuk main lagi.');return;}
-  G.solveSteps=G.history.slice().reverse().map(function(m){
+  if(G.n===3){
+    solveBtn.disabled=true;
+    setStatus('Mencari gerakan tercepat menyelesaikan 3×3…');
+    setTimeout(function(){
+      var steps=null;
+      try{steps=solve3x3Steps();}catch(e){steps=null;}
+      if(!steps||steps.length===0){
+        if(G.history.length===0){setStatus('Solver gagal membaca kubus — ketuk Acak untuk coba lagi.');updateStats();return;}
+        steps=G.history.slice().reverse().map(function(m){
+          return {axis:m.axis,layer:m.layer,angle:-m.angle,source:m.source};});
+        beginSolve(steps,false);
+        return;
+      }
+      beginSolve(steps,true);
+    },40);
+    return;
+  }
+  beginSolve(G.history.slice().reverse().map(function(m){
     return {axis:m.axis,layer:m.layer,angle:-m.angle,source:m.source};
-  });
+  }),false);
+}
+function beginSolve(steps,isSolver){
+  G.solveSteps=steps;
+  solveNoteEl.innerHTML=isSolver
+    ?'Khusus <strong>3×3</strong>, ini <strong>solver sungguhan</strong> (Kociemba dua fase) yang mencari gerakan tercepat dari posisi kubus saat ini — biasanya sekitar 18–22 gerakan, bukan mengulang urutan acakan.'
+    :'Peragaan ini mengikuti <strong>urutan balik acakan dan gerakanmu sendiri</strong> sampai kubus kembali solved — bukan solver optimal dan bukan metode tutorial. Cocok untuk melihat jalan pulangnya satu gerakan demi satu.';
   G.solveIdx=0;G.solving=true;G.solvePlaying=false;G.solveGen++;
   G.solveTimerWasRunning=G.timerRunning;
   stopTimer();
@@ -1137,11 +1370,11 @@ function solveStepForward(){
   var gen=G.solveGen;
   var st=G.solveSteps[G.solveIdx];
   enqueue({axis:st.axis,layer:st.layer,angle:st.angle,
-    dur:Math.max(140,430/G.speed),
+    dur:Math.max(140,430/G.speed)*Math.abs(st.angle)/90,
     onDone:function(){
       if(gen!==G.solveGen)return;
       G.solveIdx++;
-      G.history.pop();
+      if(st.source!=='solver')G.history.pop();
       if(st.source==='player'){G.moves=Math.max(0,G.moves-1);G.undoStack.pop();}
       if(G.solveIdx>=G.solveSteps.length){
         G.solvePlaying=false;
@@ -1167,11 +1400,11 @@ function solveStepBackward(){
   var st=G.solveSteps[G.solveIdx-1];
   var back={axis:st.axis,layer:st.layer,angle:-st.angle};
   enqueue({axis:back.axis,layer:back.layer,angle:back.angle,
-    dur:Math.max(140,430/G.speed),
+    dur:Math.max(140,430/G.speed)*Math.abs(back.angle)/90,
     onDone:function(){
       if(gen!==G.solveGen)return;
       G.solveIdx--;
-      G.history.push({axis:back.axis,layer:back.layer,angle:back.angle,source:st.source});
+      if(st.source!=='solver')G.history.push({axis:back.axis,layer:back.layer,angle:back.angle,source:st.source});
       if(st.source==='player'){G.moves++;G.undoStack.push({axis:back.axis,layer:back.layer,angle:back.angle});}
       G.solved=false;winEl.hidden=true;
       setStatus('Mode Selesaikan — ikuti langkahnya satu per satu.');
