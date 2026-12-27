@@ -175,6 +175,9 @@ footer{margin-top:56px;border-top:1px solid var(--line);padding-top:18px;color:v
 .solve-status{margin:8px 0;font-weight:700;min-height:2.6em}
 .solve-status b{color:var(--accent)}
 .solve-status .stage{display:block;color:var(--green);font-size:.86rem;letter-spacing:.02em}
+.solve-speed{display:flex;align-items:center;gap:9px;margin:9px 2px 2px;font-weight:900;font-size:.86rem;color:var(--muted)}
+.solve-speed input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px;cursor:pointer}
+.solve-speed .speed-val{color:var(--accent);font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
 .solve-count{text-align:right;font-weight:900;font-size:.88rem;color:var(--muted);margin:7px 2px 5px;font-variant-numeric:tabular-nums}
 .solve-count b{color:var(--accent)}
 .solve-tokens{display:flex;flex-wrap:wrap;gap:5px;margin:0;max-height:132px;overflow-y:auto;padding:2px;scroll-behavior:smooth}
@@ -278,6 +281,13 @@ section{scroll-margin-top:136px}
       <button type="button" id="btnSolveNext">Maju ▶</button>
       <button type="button" id="btnSolveClose">Tutup</button>
     </div>
+    <div class="solve-speed">
+      <label for="solveSpeed">Kecepatan</label>
+      <span aria-hidden="true">🐢</span>
+      <input type="range" id="solveSpeed" min="0.25" max="2" step="0.25" value="0.5" aria-label="Kecepatan putaran gerakan Selesaikan">
+      <span aria-hidden="true">⚡</span>
+      <span class="speed-val" id="solveSpeedVal">0,5×</span>
+    </div>
     <div class="solve-count" id="solveCount" aria-live="polite">Putaran <b>0/0</b></div>
     <div class="solve-tokens" id="solveTokens" aria-label="Code urutan gerakan penyelesaian"></div>
   </div>
@@ -303,8 +313,11 @@ section{scroll-margin-top:136px}
 <div class="setting-controls">
   <div class="card"><b>Kecepatan putaran</b>
     <div class="seg" id="speedSeg" role="group" aria-label="Kecepatan putaran kubus">
-      <button type="button" data-speed="1" aria-pressed="true">Biasa</button>
-      <button type="button" data-speed="1.9" aria-pressed="false">Cepat</button>
+      <button type="button" data-speed="0.25" aria-pressed="false">Sangat lambat</button>
+      <button type="button" data-speed="0.5" aria-pressed="true">Lambat</button>
+      <button type="button" data-speed="1" aria-pressed="false">Biasa</button>
+      <button type="button" data-speed="1.5" aria-pressed="false">Cepat</button>
+      <button type="button" data-speed="2" aria-pressed="false">Sangat cepat</button>
     </div>
   </div>
 </div>
@@ -2439,7 +2452,7 @@ var G={
   n:3,cubies:[],yaw:-0.62,pitch:0.55,
   anim:null,queue:[],busy:false,gen:0,scrambling:false,
   moves:0,undoStack:[],history:[],scrambled:false,solved:false,solving:false,solveSteps:[],solveIdx:0,solvePlaying:false,solveGen:0,solveTimerWasRunning:false,
-  timerRunning:false,timerStart:0,elapsed:0,speed:1,
+  timerRunning:false,timerStart:0,elapsed:0,speed:(function(){try{var v=parseFloat(localStorage.getItem('easycube-speed'));return (v>=0.25&&v<=2)?v:0.5;}catch(e){return 0.5;}})(),
   cssSize:320,hitPolys:[]
 };
 function coords(n){var a=[],s=-(n-1)/2;for(var i=0;i<n;i++)a.push(s+i);return a;}
@@ -2643,7 +2656,7 @@ function enqueue(item){G.queue.push(item);processQueue();}
 function playerMove(axis,layer,angle,fromDeg,isUndo){
   startTimer();
   enqueue({axis:axis,layer:layer,angle:angle,from:fromDeg||0,
-    dur:Math.max(70,170/G.speed),
+    dur:Math.max(70,170/Math.max(1,G.speed)),
     onDone:function(){
       if(isUndo){G.moves=Math.max(0,G.moves-1);G.history.pop();}
       else{G.moves++;G.undoStack.push({axis:axis,layer:layer,angle:angle});
@@ -2684,7 +2697,7 @@ function scramble(){
       prev={axis:axis,layer:layer};
       (function(isLast,mv){
         enqueue({axis:mv.axis,layer:mv.layer,angle:mv.angle,
-          dur:Math.max(24,650/count/G.speed),
+          dur:Math.max(24,650/count/Math.max(1,G.speed)),
           onDone:function(){
             G.history.push({axis:mv.axis,layer:mv.layer,angle:mv.angle,source:'scramble'});
             if(!isLast)return;
@@ -2835,8 +2848,8 @@ function moveInfo(m){
 }
 function solveStepDur(angle){
   var total=G.solveSteps.length;
-  var base=total>300?120:(total>120?190:430);
-  return Math.max(80,base/G.speed)*Math.abs(angle)/90;
+  var base=total>300?300:(total>120?420:560);
+  return Math.max(90,base/G.speed)*Math.abs(angle)/90;
 }
 function updateSolveUI(){
   if(!solvePanel)return;
@@ -2922,7 +2935,7 @@ function solveStepForward(){
       if(G.solvePlaying&&G.solveIdx<G.solveSteps.length){
         setTimeout(function(){
           if(gen===G.solveGen&&G.solving&&G.solvePlaying)solveStepForward();
-        },Math.max(40,(G.solveSteps.length>300?45:170)/G.speed));
+        },Math.max(50,(G.solveSteps.length>300?90:200)/G.speed));
       }
     }});
   updateSolveUI();
@@ -2980,15 +2993,26 @@ document.addEventListener('keydown',function(e){
   var half=(G.n-1)/2;
   playerMove(m.axis,m.side*half,e.shiftKey?-m.angle:m.angle,0,false);
 });
-/* ---- setting: kecepatan & petunjuk ---- */
-document.querySelectorAll('#speedSeg button').forEach(function(btn){
-  btn.addEventListener('click',function(){
-    document.querySelectorAll('#speedSeg button').forEach(function(b){
-      b.setAttribute('aria-pressed',b===btn?'true':'false');
-    });
-    G.speed=parseFloat(btn.getAttribute('data-speed'));
+/* ---- kecepatan putaran: panel Selesaikan + Setting, tersimpan ---- */
+function fmtSpeed(v){return String(v).replace('.',',')+'×';}
+function setSpeed(v,save){
+  v=Math.max(0.25,Math.min(2,parseFloat(v)||0.5));
+  G.speed=v;window.__easyCubeSpeed=v;
+  if(save!==false){try{localStorage.setItem('easycube-speed',String(v));}catch(e){}}
+  var slider=document.getElementById('solveSpeed');
+  if(slider)slider.value=String(v);
+  var val=document.getElementById('solveSpeedVal');
+  if(val)val.textContent=fmtSpeed(v);
+  document.querySelectorAll('#speedSeg button').forEach(function(b){
+    b.setAttribute('aria-pressed',parseFloat(b.getAttribute('data-speed'))===v?'true':'false');
   });
+}
+document.querySelectorAll('#speedSeg button').forEach(function(btn){
+  btn.addEventListener('click',function(){setSpeed(btn.getAttribute('data-speed'));});
 });
+var solveSpeedSlider=document.getElementById('solveSpeed');
+if(solveSpeedSlider)solveSpeedSlider.addEventListener('input',function(){setSpeed(solveSpeedSlider.value);});
+setSpeed(G.speed,false);
 /* ---- pindah tampilan game <-> setting/tutorial ---- */
 var tutorialOpened=false;
 window.__openSetting=function(panel){
@@ -3296,9 +3320,9 @@ function a3ApplyPos(cubies,spec,n){
   return cubies;
 }
 function a3Speed(){
-  var b=document.querySelector('#speedSeg button[aria-pressed="true"]');
-  var v=b?parseFloat(b.getAttribute('data-speed')):1;
-  return v>0?v:1;
+  var v=window.__easyCubeSpeed;
+  if(!(v>0)){try{v=parseFloat(localStorage.getItem('easycube-speed'));}catch(e){}}
+  return (v>=0.25&&v<=2)?v:0.5;
 }
 var a3Reduced=false;
 try{a3Reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(_){}
@@ -3434,7 +3458,7 @@ function a3Play(inst){
     a3Step(inst,1,function(){
       if(!inst.playing||gen!==inst.gen)return;
       if(inst.index>=inst.tokens.length){inst.playing=false;a3UpdateUI(inst);return;}
-      setTimeout(next,a3Reduced?30:230);
+      setTimeout(next,a3Reduced?30:230/a3Speed());
     });
   })();
 }
