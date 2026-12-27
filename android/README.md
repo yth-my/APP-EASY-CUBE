@@ -7,7 +7,7 @@ cube 3D di Setting, dua tombol Selesaikan: step by step (metode tutorial;
 pendek semua ukuran; 4×4/5×5 reduksi efisien, bukan optimal mutlak).
 
 - Package: `id.edunusa.easycube`
-- Versi: 1.3 (versionCode 4), minSdk 24, targetSdk 34
+- Versi: 1.4 (versionCode 5), minSdk 24, targetSdk 34
 - Tanpa izin internet — sepenuhnya offline, isi sama dengan versi web.
 - Tombol Back HP: menutup panel Selesaikan / kembali dari Setting dulu,
   baru keluar aplikasi.
